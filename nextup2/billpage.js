@@ -11,7 +11,7 @@ import { key } from './keys.js';
 import { LIST } from './list.js';
 import { page as lines, back } from './lines.js';
 import { can } from './can.js';
-import { pathFull, pathBar, pathWords } from './path.js';
+import { pathFull, pathBar } from './path.js';
 import * as MENU from './billmenu.js';
 import * as TEST from './billtestimony.js';
 import * as TALK from './billmessages.js';
@@ -112,8 +112,8 @@ APP.page('bill', { of: 'bills', name: a => a, leave: () => TALK.forget(null), dr
 /** the same bill in short, for the panel that stands beside a list */
 export function beside(n) {
   const b = M.bill(n); if (!b) return ''; const w = M.moveOf(n), j = w.job, c = (MENU.coalitions?.(n) || []);
-  const rows = [['Now', j ? w.tone === 'yours' ? `You: ${M.lowTitle(j)}` : `${M.holder(j)} ${K.isDoing(j)}` : '', 1], ['Testimony', TEST.say(n)], ['Stage', b.unknown ? '' : pathWords(b)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
-  return `<h2>${esc(b.name)}</h2><p>${nb(`<b>${esc(n)}</b>`)}. ${sayOf(n, true)}</p><dl>${rows.filter(x => x[1]).map(([k, v, html]) => `<dt>${k}</dt><dd>${html ? v : esc(v)}</dd>`).join('')}</dl>`;
+  const rows = [['Now', j ? w.tone === 'yours' ? `You: ${M.lowTitle(j)}` : `${M.holder(j)} ${K.isDoing(j)}` : '', 1], ['Testimony', TEST.say(n)], ['Lead', b.leads.length ? M.leadsOf(b) : 'Nobody yet'], ['Position', M.POSITION[b.position]], [c.length > 1 ? 'Coalitions' : 'Coalition', c.join(', ')]];
+  return `<h2>${esc(b.name)}</h2>${b.about && b.about !== b.name ? `<p>${esc(b.about)}</p>` : ''}<p>${nb(`<b>${esc(n)}</b>`)}. ${sayOf(n, true)}</p><dl>${rows.filter(x => x[1]).map(([k, v, html]) => `<dt>${k}</dt><dd>${html ? v : esc(v)}</dd>`).join('')}</dl>`;
 }
 // Beside the list too, the lead and the position are the buttons they are on the bill's page (round 1: five presses to change one of them).
 K.billBeside = n => { const [pos, lead] = M.bill(n) ? MENU.facts(n) : []; return beside(n).replace(/<dt>Lead<\/dt><dd>.*?<\/dd><dt>Position<\/dt><dd>.*?<\/dd>/, () => `<dt>Lead</dt><dd>${lead}</dd><dt>Position</dt><dd>${pos}</dd>`); };

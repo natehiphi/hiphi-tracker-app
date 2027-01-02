@@ -50,7 +50,9 @@ const news = [], gone = new Set();      // news: { id, say, read }, shown in the
 const takenBack = id => { gone.delete(String(id)); const i = news.findIndex(n => n.id === id); if (i >= 0) news.splice(i, 1); };
 // A line is said once. Read, it goes with the next answer or when the panel closes (never from under the eye), and the ones waiting get its room.
 const forgetRead = () => { for (let i = news.length; i--;) if (news[i].read) news.splice(i, 1); };
-new MutationObserver(() => { if ($('#leaf').hidden) front = null; if ($('#leaf').hidden && news.some(n => n.read)) { forgetRead(); M.refresh('fetched'); } }).observe($('#leaf'), { attributes: true, attributeFilter: ['hidden'] });
+// Closed with the questions answered and nothing saved: that is said, with the way back to them (round 2).
+let working = null; const unsaved = () => { const r = working && queue().find(same(working)), d = r && pick(r.id); working = null; if (r && ['issue', 'lead', 'pos'].some(k => d[k] != null)) APP.tell(`${keyOf(r)} is not sorted yet`, { go: ['Back to it', 'sorton', String(r.id)] }); };
+new MutationObserver(() => { if ($('#leaf').hidden) { front = null; if (working) unsaved(); } if ($('#leaf').hidden && news.some(n => n.read)) { forgetRead(); M.refresh('fetched'); } }).observe($('#leaf'), { attributes: true, attributeFilter: ['hidden'] });
 // Who of us, not me, has answered for these bills: [{ id, by, choice, leads }]. The tracker keeps it in bill_triage (021), which anybody on the team may read. An answer that could not be read is an error: nothing is saved blind.
 async function settled(ids) {
   if (!ids.length) return [];
@@ -124,12 +126,12 @@ const pill = (on, attrs, words) => `<button type="button" aria-pressed="${on}" $
 const ask = (title, pills, more) => `<div><p class="p-ask">${title}</p><div class="stand" role="group" aria-label="${title}">${pills}</div>${more || ''}</div>`;
 function issueAsk(r, c) {
   const id = c.iss?.id || null, name = x => esc(x.name), g = issueList().find(i => i.id === c.guess);
-  const list = c.d.others ? `<select class="p-select" data-newissue="${esc(r.id)}" data-key="others:${esc(r.id)}" aria-label="Another issue"><option value="">Choose an issue</option>${issueList().map(i => `<option value="${esc(i.id)}"${i.id === id ? ' selected' : ''}>${name(i)}</option>`).join('')}</select>` : '';
+  const list = c.d.others ? `<input class="p-select" type="search" autocomplete="off" list="sort-issues" data-newissue="${esc(r.id)}" data-key="others:${esc(r.id)}" aria-label="Another issue" placeholder="Type a word of its name"><datalist id="sort-issues">${issueList().map(i => `<option value="${name(i)}"></option>`).join('')}</datalist>` : '';
   return ask('Which issue?', `${g ? pill(id === g.id, does('newissue', r.id, g.id), name(g)) : ''}${c.iss && c.iss.id !== c.guess ? pill(true, does('newissue', r.id, c.iss.id), name(c.iss)) : ''}<button type="button" aria-expanded="${!!c.d.others}" ${does('newothers', r.id)}>Another issue</button>${pill(!id, does('newissue', r.id, ''), 'No issue')}`, list);
 }
 function leadAsk(r, c) {
   const first = c.first, words = c.owner ? (c.owner === S.me.id ? 'You, who have this issue' : `${esc(who(c.owner))}, who has this issue`) : c.runs && c.runs !== S.me.id ? `${esc(who(c.runs))}, who runs ${esc(coalition(c.camp))}` : 'You';
-  return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
+  return ask('Who leads it?', `${pill(c.leadId === first, does('newwho', r.id), words)}${first !== S.me.id && c.leadId !== S.me.id ? pill(false, does('newwho', r.id, M.me()), 'You') : ''}${c.leadId !== first ? pill(true, does('newwho', r.id, who(c.leadId)), c.leadId === S.me.id ? 'You' : esc(who(c.leadId))) : ''}<button type="button" aria-expanded="${!!c.d.people}" ${does('newpeople', r.id)}>Somebody else</button>`,
     c.d.people ? K.people('newwho', r.id, null, K.ledSay, p => M.idOf(p) === c.leadId) : '');
 }
 /** the three questions, in the panel where a new bill is worked on (also a bill added from search) */
@@ -166,11 +168,11 @@ export const mentions = (r, k) => { const t = `${r.title || ''} ${r.description 
 // The answers and the count stand on the foot of the leaf at a fixed size; only the words above them change.
 // A full list was cut at its newest 400, and this person's own may lie past them: then a count of theirs is what was found, not all there is (R-440).
 const OLDER = 'older ones may follow';
-const tally = put => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go${full ? `, ${OLDER}` : ''}</p>` : ''}${put ? `<button type="button" class="p-quiet p-later" ${does('sortlater', put.id)}>Decide later</button>` : ''}${e && M.canUndo(e) ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p><button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${APP.phone.matches && e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
+const tally = put => { const e = M.logOf().filter(x => x.sorted && x.fresh).pop(), n = APP.toSort; return `<div class="p-tally">${n ? `<p><strong>${n}</strong> to go${full ? `, ${OLDER}` : ''}</p>` : ''}${put ? `<button type="button" class="p-quiet p-later" ${does('sortlater', put.id)}>Decide later</button>` : ''}${e && M.canUndo(e) && (APP.phone.matches || $('#undo').hidden) ? `${APP.phone.matches ? `<p class="p-said">${K.tick(24)}${esc(e.say)}</p>` : ''}<button type="button" class="p-put" ${does('putback', e.n)}>${line('back', 24)}<span>${e.bill ? `Put ${esc(e.bill)} back` : 'Put it back'}</span></button>` : ''}</div>`; };
 K.place('sort', () => {
   look();
   // Chosen to work on: its issue, lead and position are asked here. Nothing is saved until the button at the foot.
-  const w = K.placing && queue().find(same(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${queue().length > 1 ? 'Next bill' : 'Done'}${line('next', 28)}</button></div>` };
+  working = null; const w = K.placing && queue().find(same(K.placing)); if (w) return { title: esc(name(w)), tone: 'today', after: K.fit(['t6', 't5b', 't5', 't4'], 3), sub: `<span class="p-when">Not on our list yet, <b class="num">${esc(keyOf(w))}</b></span>`, html: `<div class="p-top">${newAsk(w)}</div><div class="p-foot"><button type="button" class="btn main" ${does('sortnext', w.id)}>${queue().length > 1 ? 'Save, next bill' : 'Save'}${line('next', 28)}</button></div>`, ...(working = w.id, {}) };
   const r = queue()[0]; if (!r) { const n = done.length; return { title: reading || (!rows && !failed && (may() || ledIssue())) ? 'Looking for new bills' : failed ? 'The new bills did not load' : full ? 'Nothing to sort in the newest 400' : n ? 'All sorted' : 'No new bills to sort', tone: n ? 'leaf' : 'stopped', sub: failed ? 'Close this and open it again in a minute.' : full && !reading ? `${n ? `You sorted ${n}. ` : ''}Only the newest 400 bills for each coalition were looked at, so ${OLDER}. For any other bill, search its number and add it.` : n ? `You sorted ${n}.` : reading ? '' : may() ? 'New bills that match your words show up here as they are introduced. For any other bill, search its number and add it.' : 'Each new bill is sorted by whoever leads its issue. For any other bill, search its number and add it.', after: readNews, html: `<div class="p-top">${newsLines()}${tally()}</div>` }; }
   const u = K.readUrl ? K.readUrl(r) : '', why = [...new Set((r.matches || []).flatMap(m => m.terms || []).map(k => mentions(r, k)).filter(Boolean))].slice(0, 3);
   // The Legislature's own words can stop part way: then they end in dots.
@@ -182,16 +184,20 @@ K.place('sort', () => {
 const redo = (id, f) => { f(pick(id)); APP.redraw(); };
 // A full list is read again when few are left, so that older bills come up as room is made: at most once a minute, and at once when none are left. It used to be read after every answer (R-440).
 const more = () => { const n = left().length; if (full && n < 5 && (!n || Date.now() - readAt >= 6e4)) load(); };
-document.addEventListener('change', ev => { const x = ev.target.dataset?.newissue; if (x && ev.target.value) redo(x, d => { d.issue = ev.target.value; d.others = false; }); });
+// The issue is typed, or chosen from what the typing leaves (round 2: about ninety in a plain list). Another issue never takes the lead away from you while you look at the next question.
+const stayMine = (id, d) => { const r = queue().find(same(id)) || (S.bills || []).find(x => String(x.id) === String(id)); if (r && d.lead === undefined && chosen(r).leadId === S.me.id) d.lead = S.me.id; };
+const byName = ev => { const x = ev.target.dataset?.newissue, t = M.plain(ev.target.value || ''), l = x && t ? issueList() : [], i = l.find(y => M.plain(y.name) === t) || ev.type === 'change' && (h => h.length === 1 && h[0])(l.filter(y => M.plain(y.name).includes(t))); if (i) redo(x, d => { stayMine(x, d); d.issue = i.id; d.others = false; }); };
+document.addEventListener('input', byName); document.addEventListener('change', byName);
 Object.assign(APP.verbs, {
   // The bill that was pressed, not whatever is first by now: a teammate's answer can take one away under the hand.
   sort: async (id, choice) => { const r = queue().find(same(id)); if (!r) return APP.redraw(); if (choice === 'work') { K.placing = String(r.id); APP.redraw(); return $('#leaf-title').focus({ preventScroll: true }); } await K.stay(() => choose(id, choice)); more(); },
   sortnext: async id => { if (!await K.stay(() => choose(id, 'work'))) { if (gone.has(String(id))) { K.placing = null; APP.redraw(); } return; } K.placing = null; more(); if (!queue().length) return APP.close(); APP.redraw(); $('#leaf-title').focus({ preventScroll: true }); },
   // Nothing is saved: the bill goes behind the others, and comes up again after them. The list has it under its own name until then.
   sortlater: id => { const r = queue().find(same(id)), i = later.indexOf(String(id)), next = queue().find(x => x !== r); if (!r || !next) return; if (i >= 0) later.splice(i, 1); later.push(String(id)); front = next.id; APP.redraw(); APP.tell(`${keyOf(r)} comes up again after the others`); $('#leaf-title')?.focus({ preventScroll: true }); },
+  sorton: id => { front = id; K.placing = String(id); APP.leaf('sort'); },
   sortat: id => { front = id; K.placing = null; APP.leaf('sort'); },
-  newchange: id => redo(id, d => { d.change = !d.change; }), newothers: id => redo(id, d => { d.others = !d.others; }), newpeople: id => redo(id, d => { d.people = !d.people; }),
-  newissue: (id, i) => redo(id, d => { d.issue = i || null; d.others = false; }),
+  newchange: id => redo(id, d => { d.change = !d.change; }), newothers: id => { redo(id, d => { d.others = !d.others; }); $('#leaf [data-newissue]')?.focus(); }, newpeople: id => redo(id, d => { d.people = !d.people; }),
+  newissue: (id, i) => redo(id, d => { stayMine(id, d); d.issue = i || null; d.others = false; }),
   newwho: (id, p) => redo(id, d => { d.lead = p ? M.idOf(p) : undefined; d.people = false; }),
   newpos: (id, p) => redo(id, d => { const v = p === 'm' ? 'm' : +p; d.pos = d.pos === v ? null : v; }),
   sortfull: id => { fullOf = String(fullOf) === String(id) ? null : (queue()[0] || {}).id; APP.redraw(); const b = $('.p-full'); if (b) b.focus({ preventScroll: true }); },

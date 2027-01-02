@@ -82,9 +82,9 @@ def card_and_monitor(p):
 
 @test
 def change_on_the_card(p):
-    t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=newchange]', 500); t.press('#leaf [data-do=newothers]', 500); t.pg.select_option('#leaf [data-newissue]', b['id']); t.pg.wait_for_timeout(600); s = t.text('#leaf')
-    ok(f"Lead: {first(t, 'KR')}, who has this issue" in s, 'another issue changes who would lead it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
-    ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
+    t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=newchange]', 500); t.press('#leaf [data-do=newothers]', 500); t.pg.fill('#leaf [data-newissue]', b['name']); t.pg.wait_for_timeout(600); s = t.text('#leaf')
+    ok('Lead: You' in s and f"{first(t, 'KR')}, who has this issue" in s, 'another issue leaves the lead as it was, and names who has the issue beside it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
 
 @test
 def no_guess_and_nobody(p):
@@ -112,12 +112,12 @@ def no_guess_goes_to_the_coalition(p):
 @test
 def work_on_it(p):
     t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=sort][data-b=work]', 900); s = t.text('#leaf'); t.shot('live-work')
-    ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and 'You, who have this issue' in s and 'Next bill' in s, 'Work on it asks the three things', s[:600])
+    ok('Which issue?' in s and 'Who leads it?' in s and 'Our position' in s and 'You, who have this issue' in s and 'Save, next bill' in s, 'Work on it asks the three things', s[:600])
     t.pg.keyboard.press('Escape'); t.pg.wait_for_timeout(700); ok(not calls(t) and not t.rec.writes, 'closed before Next bill: nothing is saved', t.rec.writes[:3])
     t.pg.evaluate("window.__nextup.APP.leaf('sort')"); t.pg.wait_for_timeout(700); ok(t.pg.locator('#leaf [data-do=sort][data-b=work]').count() == 1 and t.pg.evaluate('window.__nextup.APP.toSort') == 2, 'and the bill is still waiting')
     t.press('#leaf [data-do=sort][data-b=work]', 900); t.press(f'#leaf [data-do=newissue][data-b=""]', 500); ok(t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text() == 'You', 'No issue: the suggested lead is you')
     t.press(f"#leaf [data-do=newissue][data-b=\"{a['id']}\"]", 500); t.press('#leaf [data-do=newpeople]', 500); lee = first(t, 'KR'); t.press(f'#leaf .names [data-do=newwho][data-b="{lee}"]', 500)
-    t.press('#leaf [data-do=newothers]', 500); t.pg.select_option('#leaf [data-newissue]', b['id']); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=newothers]', 400); t.press(f"#leaf [data-do=newissue][data-b=\"{a['id']}\"]", 500)
+    t.press('#leaf [data-do=newothers]', 500); t.pg.fill('#leaf [data-newissue]', b['name']); t.pg.wait_for_timeout(500); t.press('#leaf [data-do=newothers]', 400); t.press(f"#leaf [data-do=newissue][data-b=\"{a['id']}\"]", 500)
     ok(lee in t.pg.locator('#leaf [data-do=newwho][aria-pressed=true]').inner_text(), 'a lead somebody chose stays when the issue changes'); t.press('#leaf [data-do=newpos][data-b="1"]', 500); ok(not calls(t), 'still nothing saved')
     t.press('#leaf [data-do=sortnext]', 1700); c = calls(t)
     ok(len(c) == 1 and c[0]['p_position'] == 'support' and c[0]['p_issue'] == a['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'], 'Next bill is one call with position, issue and lead', c)

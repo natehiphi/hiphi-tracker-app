@@ -4,6 +4,7 @@ import * as M from './m.js';
 import * as C from './count.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
+import { basis } from './keep.js';
 const { esc, does, line } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const down = '<svg class="u-down" width="16" height="16" viewBox="0 0 16 16" aria-hidden="true"><path d="m3.500 6 4.500 4.500L12.500 6" fill="none" stroke="currentColor" stroke-width="2.200" stroke-linecap="round" stroke-linejoin="round"/></svg>';
 
@@ -56,27 +57,35 @@ const forms = new Map(), keyOf = (id, key) => `f:${id}:${key}`, list = v => { tr
 const valueOf = (id, x) => { const v = K.drafts[keyOf(id, x.key)]; return x.kind === 'many' ? (v === undefined ? x.value || [] : list(v)) : v === undefined ? x.value ?? '' : v; };
 const valuesOf = id => Object.fromEntries((forms.get(id)?.ask || []).map(x => [x.key, valueOf(id, x)])), empty1 = v => Array.isArray(v) ? !v.length : !String(v ?? '').trim();
 const sendSays = id => { const f = forms.get(id); return typeof f.send === 'function' ? f.send(valuesOf(id)) : f.send; };
+// shared: a text the whole team keeps. What was typed earlier may have been begun from words that a teammate has changed since: then theirs stand above the box, and the first Save asks (round 2).
+const told = new Map(), changed = (id, x) => { const k = keyOf(id, x.key), v = K.drafts[k], from = x.shared && v !== undefined ? basis('d:' + k) : null, now = String(x.value ?? ''); return from != null && from !== now && String(v).trim() !== now ? now : null; };
 const LONG = 6, field = (id, x) => {
   const v = valueOf(id, x), n = `data-f="${esc(id)}" data-key="${esc(x.key)}"`, own = `id="${esc(keyOf(id, x.key))}" ${n}${x.note ? ` aria-describedby="${esc(keyOf(id, x.key))}:n"` : ''}${x.must ? ' aria-required="true"' : ''}`;
   const chip = ([k, words]) => { const on = x.kind === 'many' ? v.includes(String(k)) : String(v) === String(k); return `<button type="button" class="u-chip" aria-pressed="${on}" ${does('u-pick', keyOf(id, x.key), k)}>${esc(words)}</button>`; };
   const chips = x.kind === 'many' || x.kind === 'one' && x.options.length <= LONG, body = chips ? `<div class="u-chips" role="group" aria-labelledby="${esc(keyOf(id, x.key))}:l" ${n}>${x.options.map(chip).join('')}</div>`
     : x.kind === 'one' ? `<select ${own}>${x.must && empty1(v) ? '<option value="">Choose</option>' : ''}${x.options.map(([k, w]) => `<option value="${esc(k)}"${String(v) === String(k) ? ' selected' : ''}>${esc(w)}</option>`).join('')}</select>`
     : x.kind === 'long' ? `<textarea rows="4" ${own}>${esc(v)}</textarea>` : `<input type="${{ date: 'date', time: 'time', link: 'url' }[x.kind] || 'text'}" autocomplete="off" value="${esc(v)}" ${own}>`;
-  return `<div class="u-field">${chips ? `<p class="u-label" id="${esc(keyOf(id, x.key))}:l">${esc(x.label)}</p>` : `<label class="u-label" for="${esc(keyOf(id, x.key))}">${esc(x.label)}</label>`}${body}${x.note ? `<p class="u-note" id="${esc(keyOf(id, x.key))}:n">${esc(x.note)}</p>` : ''}<p class="u-miss" hidden></p></div>`;
+  return `<div class="u-field">${(t => t == null ? '' : `<div class="u-theirs"><p><b>As it stands now</b></p><p>${t ? esc(t).replace(/\n/g, '<br>') : 'Nothing: somebody took it away'}</p></div>`)(changed(id, x))}${chips ? `<p class="u-label" id="${esc(keyOf(id, x.key))}:l">${esc(x.label)}</p>` : `<label class="u-label" for="${esc(keyOf(id, x.key))}">${esc(x.label)}</label>`}${body}${x.note ? `<p class="u-note" id="${esc(keyOf(id, x.key))}:n">${esc(x.note)}</p>` : ''}<p class="u-miss" hidden></p></div>`;
 };
-/** form('talk:12', { ask: [{ key, label, kind, value?, options?, must?, note? }], note?, send, save(values), then?(entry) }). kind: text long one many date time link.
+/** form('talk:12', { ask: [{ key, label, kind, value?, options?, must?, note?, shared? }], note?, send, save(values), then?(entry) }). kind: text long one many date time link.
  *  What is typed is kept until it is saved. ask: [] with a note and a send that names the step is the question before a step that cannot be taken back. */
 export const form = (id, f) => { forms.set(id, f); return `<form class="u-form" data-form="${esc(id)}" novalidate>${f.ask.map(x => field(id, x)).join('')}${f.note ? `<p class="u-note">${esc(f.note)}</p>` : ''}<button type="submit" class="btn main u-send"><span>${esc(sendSays(id))}</span>${line('next', 28)}</button></form>`; };
-const drop = id => (forms.get(id)?.ask || []).forEach(x => { delete K.drafts[keyOf(id, x.key)]; });
+const drop = id => (forms.get(id)?.ask || []).forEach(x => { told.delete(keyOf(id, x.key)); delete K.drafts[keyOf(id, x.key)]; }); APP.dropForm = drop;
 const formEl = id => $$('[data-form]').find(e => e.dataset.form === id && e.getClientRects().length), says = id => { const b = formEl(id) && $('.u-send span', formEl(id)); if (b) b.textContent = sendSays(id); };
 async function send(id) {
   const f = forms.get(id), el = formEl(id); if (!f || !el || APP.resting()) return; const v = valuesOf(id), miss = f.ask.find(x => x.must && empty1(v[x.key]));
   $$('.u-miss', el).forEach(p => { p.hidden = true; });
   if (miss) { const at = $$('[data-f]', el).find(x => x.dataset.key === miss.key), p = $('.u-miss', at.closest('.u-field')); p.textContent = miss.options ? 'Choose one first' : 'This is still empty'; p.hidden = false; APP.say(`${miss.label}. ${p.textContent}`); return (at.matches('div') ? $('button', at) : at).focus(); }
-  const e = await APP.change(() => f.save(v), { stay: true, el: $('.u-send', el) }); if (!e) return; drop(id); if (f.then) f.then(e); else APP.redraw();
+  const seen = () => (forms.get(id)?.ask || []).forEach(x => { const t = changed(id, x); if (t != null) told.set(keyOf(id, x.key), t); }), news = f.ask.find(x => { const t = changed(id, x); return t != null && told.get(keyOf(id, x.key)) !== t; });
+  if (news) { seen(); APP.trouble({ plain: true, message: 'Somebody has changed this since you began. It stands above your words. Save again to put yours in its place.' }); return $('textarea, input', formEl(id))?.focus(); }
+  const e = await APP.change(() => f.save(v), { stay: true, el: $('.u-send', el) }); if (!e) return seen();
+  // What was typed on while it saved is not in what was saved: it stays in the box, and the form stays open for it (round 2).
+  const on = f.ask.filter(x => /^(long|text)$/.test(x.kind)).map(x => { const k = keyOf(id, x.key), t = String(K.drafts[k] ?? ''), was = String(v[x.key] ?? ''); return !t.trim() || t === was ? null : [k, x.shared || x.value || !t.startsWith(was) ? t : t.slice(was.length).trim(), x]; }).filter(x => x && x[1]);
+  drop(id); if (on.length) { on.forEach(([k, t, x]) => { if (x.shared) basis('d:' + k, String(v[x.key] ?? '')); K.drafts[k] = t; }); APP.redraw(); const b = formEl(id) && $$('[data-f]', formEl(id)).find(y => y.dataset.key === on[0][2].key); if (b) { b.focus({ preventScroll: true }); b.setSelectionRange?.(b.value.length, b.value.length); } return; }
+  if (f.then) f.then(e); else APP.redraw();
 }
 document.addEventListener('submit', ev => { const id = ev.target.dataset?.form; if (id == null) return; ev.preventDefault(); send(id); });
-const typedIn = ev => { const { f, key } = ev.target.dataset || {}; if (f == null || !forms.has(f)) return; K.drafts[keyOf(f, key)] = ev.target.value; const p = $('.u-miss', ev.target.closest('.u-field')); if (p) p.hidden = true; says(f); }; document.addEventListener('input', typedIn); document.addEventListener('change', typedIn);
+const typedIn = ev => { const { f, key } = ev.target.dataset || {}; if (f == null || !forms.has(f)) return; const x = forms.get(f).ask.find(y => y.key === key); if (x?.shared && K.drafts[keyOf(f, key)] === undefined) basis('d:' + keyOf(f, key), String(x.value ?? '')); K.drafts[keyOf(f, key)] = ev.target.value; const p = $('.u-miss', ev.target.closest('.u-field')); if (p) p.hidden = true; says(f); }; document.addEventListener('input', typedIn); document.addEventListener('change', typedIn);
 APP.verbs['u-pick'] = (k, v, el) => {
   const id = el.closest('[data-form]').dataset.form, x = forms.get(id).ask.find(y => keyOf(id, y.key) === k), was = valueOf(id, x);
   K.drafts[k] = x.kind === 'many' ? JSON.stringify(was.map(String).includes(v) ? was.map(String).filter(y => y !== v) : [...was.map(String), v]) : v;

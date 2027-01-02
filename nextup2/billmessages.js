@@ -55,7 +55,7 @@ Object.assign(APP.verbs, {
 APP.saves('billmessages-back');
 
 // ---------- the note that is pinned ----------
-const noteOf = n => String(M.bill(n)?.raw.internal_notes || '').trim(), clash = new Map();
+const noteOf = n => String(M.bill(n)?.raw.internal_notes || '').trim();
 function pinned(n, b) {
   const t = noteOf(n); if (!t) return `<p><button type="button" class="p-quiet" ${does('leaf', 'pinned', n)}>Pin a note for the team</button></p>`;
   const h = F.history(b), e = h && h.find(x => x.text === 'Internal notes edited');
@@ -65,12 +65,12 @@ function pinned(n, b) {
 async function pin(n, text) {
   const b = M.bill(n), was = noteOf(n) || null, now = text.trim() || null; if (was === now) return null;
   const put = (v, base) => DB.saveBillFields(b.id, { internal_notes: v }, { internal_notes: base }), done = () => { saveStore(); F.forgetAll(`log:${b.id}`); };
-  const r = await put(now, was); if (r.conflicts.length) { clash.set(n, true); plain('Somebody changed the note a moment ago. Nothing was changed. Theirs stands above yours now: save again to put yours in its place.'); }
-  clash.delete(n); done();
+  const r = await put(now, was); if (r.conflicts.length) plain('Somebody changed the note a moment ago. Nothing was changed. Theirs stands above yours now: save again to put yours in its place.');
+  done();
   return { bill: n, on: `note:${b.id}`, say: now ? `${n}: the note is pinned` : `${n}: the note is gone`, back: async () => { const x = await put(was, now); if (x.conflicts.length) plain(`${n}: somebody has changed the note since. It was not taken back.`); done(); } };
 }
 U.panel('pinned', n => { const b = M.bill(n), t = noteOf(n); if (!b) return null;
-  return { title: 'The pinned note', sub: `${b.name}, ${n}`, html: `${clash.has(n) && t ? `<div class="billmsg-pin"><p><b>As it stands now</b></p><p>${esc(t).replace(/\n/g, '<br>')}</p></div>` : ''}${U.form(`pin:${n}`, { ask: [{ key: 'text', label: 'What everybody should know about this bill', kind: 'long', value: t }], note: 'Only the team reads it. It stands above the messages, and nobody is told.', send: 'Save', save: v => pin(n, v.text), then: () => APP.close() })}` }; });
+  return { title: 'The pinned note', sub: `${b.name}, ${n}`, html: `${U.form(`pin:${n}`, { ask: [{ key: 'text', label: 'What everybody should know about this bill', kind: 'long', value: t, shared: true }], note: 'Only the team reads it. It stands above the messages, and nobody is told.', send: 'Save', save: v => pin(n, v.text), then: () => APP.close() })}` }; });
 
 // ---------- something that happened ----------
 // A line in the bill's history. It tells nobody, and it does not mark testimony as filed: that has its own button. A talk with a legislator has its own box too, in the line Who decides next.

@@ -23,6 +23,17 @@
   ['@supabase/supabase-js@2.117.2', '@supabase/postgrest-js@2.117.2', '@supabase/auth-js@2.117.2', '@supabase/realtime-js@2.117.2', '@supabase/storage-js@2.117.2', '@supabase/functions-js@2.117.2',
     '@supabase/phoenix@0.4.5', 'tslib@2.8.1', 'iceberg-js@0.8.1'].forEach(function (p) { ask('modulepreload', 'https://cdn.jsdelivr.net/npm/' + p + '/+esm'); });
 })();
+// A stylesheet that does not arrive is asked for once more; still without it the page would stand there as bare, scattered text, so then it says so (round 2). Everything else waits behind the message.
+addEventListener('error', function (e) {
+  var l = e.target; if (!l || l.rel !== 'stylesheet' || l.hasAttribute('data-letters')) return;
+  if (!l.dataset.again) { l.dataset.again = '1'; l.href = l.getAttribute('href') + '?again'; return; }
+  function say() {
+    if (document.getElementById('bare')) return; var box = document.createElement('div'); box.id = 'bare'; box.className = 'sorry'; box.setAttribute('role', 'alert');
+    box.innerHTML = '<h1 class="d">The page did not load</h1><p>Part of it did not arrive. Check your connection, then try again. Nothing you did is lost.</p><button class="btn main" type="button" onclick="location.reload()">Try again</button>';
+    document.getElementById('page').style.display = 'none'; document.body.insertBefore(box, document.body.firstChild);
+  }
+  if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', say); else say();
+}, true);
 </script>
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>

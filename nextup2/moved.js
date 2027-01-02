@@ -53,7 +53,7 @@ export function section(q, who) {
 APP.verbs['moved-since'] = k => APP.set({ q: { ...APP.at.q, since: k } });
 
 // ---------- the lists ----------
-const row = e => `<li data-n="${esc(e.b.number)}"><button type="button" ${does('page', 'bill', e.b.number)}><b>${esc(e.b.name)}, <span class="nb">${esc(e.b.number)}</span></b><span>${esc([e.kind === 'posted' ? (e.head === 'Hearing moved' ? 'Moved to' : '') : `${e.head}${e.what ? '.' : ''}`, e.what].filter(Boolean).join(' '))}${/^(posted|off|mine)$/.test(e.kind) ? '' : ` <span class="nb">${esc(up(M.day(e.at)))}</span>`}</span>${line('next', 24)}</button></li>`, up = s => s[0].toUpperCase() + s.slice(1);
+const row = e => `<li data-n="${esc(e.b.number)}"><button type="button" ${does('page', 'bill', e.b.number)}><b>${esc(e.b.name)}, <span class="nb">${esc(e.b.number)}</span></b><span>${/^(posted|off|mine)$/.test(e.kind) ? '' : `<span class="nb">${esc(up(M.day(e.at)))}</span>. `}${esc([e.kind === 'posted' ? (e.head === 'Hearing moved' ? 'Moved to' : '') : `${e.head}${e.what ? '.' : ''}`, e.what].filter(Boolean).join(' '))}</span>${line('next', 24)}</button></li>`, up = s => s[0].toUpperCase() + s.slice(1);
 /** rowsOf(list): what moved, as rows that open the bill's page */
 export const rowsOf = l => `<ul class="u-rows moved-list">${l.map(row).join('')}</ul>`;
 const plain = s => M.slug(s || ''), hits = (e, words) => { const t = `-${plain(`${e.b.name} ${e.b.about} ${e.b.number} ${e.b.number.replace(' ', '')} ${e.head} ${e.what} ${e.b.issues.map(i => i.name).join(' ')}`)}`; return words.every(w => t.includes(`-${w}`)); };

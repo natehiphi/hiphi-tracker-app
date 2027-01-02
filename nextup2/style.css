@@ -222,10 +222,10 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
 .skip{position:fixed;left:16px;top:12px;z-index:80;min-height:44px;padding:0 20px;background:var(--ink);color:var(--white);font-weight:700;border-radius:0 22px 22px 0}
 .skip:focus-visible{width:auto;height:auto;clip-path:none}.skip:not(:focus-visible){min-height:0;padding:0}
 /* on a phone the line with Undo shrinks once the page has changed: the way back stays, the words have been read */
-@media (max-width:999px){#undo.small{left:auto;right:16px;translate:0 0;width:auto;min-height:48px;padding:0 8px}#undo.small>:not(button){display:none}#undo.small>button:not(:first-of-type){display:none}}
+@media (max-width:999px){#undo.small{left:16px;right:auto;translate:0 0;width:auto;min-height:48px;padding:0 8px}#undo.small>:not(button){display:none}#undo.small>button:not(:first-of-type){display:none}}
 /* Windows' own strong colours take every background away: what is told apart only by its colour gets a line */
 @media (forced-colors:active){
-  .btn,#undo,#leaf,.fld,.nx-card,.li-chip,.stand button,.u-tops span,.picture-g,#leaf .leaf-head{border:1px solid CanvasText}
+  .btn,#undo,#leaf,.fld,#find input,.nx-yellow,.nx-msg,.nx-card,.li-chip,.stand button,.u-tops span,.picture-g,#leaf .leaf-head{border:1px solid CanvasText}
   [aria-pressed=true],[aria-current=page],[aria-checked=true]{outline:3px solid Highlight;outline-offset:-3px}
   :focus-visible{outline:3px solid Highlight}
   .picture-marks i,.picture-jobs i{border:1px solid CanvasText}.picture-marks i.on,.li-new{background:Highlight;forced-color-adjust:none}
@@ -235,4 +235,10 @@ main{grid-row:3;display:grid;grid-template-rows:minmax(0,1fr);min-height:0;min-w
   html,body,#page,main,main>.view,.li,.li-main,.stage{height:auto!important;min-height:0!important;min-width:0!important;max-height:none!important;overflow:visible!important;position:static!important;display:block!important}
   main>.view[hidden],header,#undo,.skip,.u-tops,.li-tops,.li-do,.li-side,.li-foot,.li-box,.btn,.u-nudge,.team-take,.picture-go,.li-chips button[aria-pressed=false]{display:none!important}
   body{background:#fff}.li-r,.picture-rows>li,.u-rows>li,.wy-list>li{break-inside:avoid}
+  /* a list on a sheet held upright: the name has half the width and is never cut, its number follows it, and the other columns break their lines (round 2: names of one or two letters a line) */
+  .li:not(.phone) :is(.li-h,.li-r){display:grid!important;grid-template-columns:minmax(0,3fr) minmax(0,1.7fr) minmax(0,1fr)!important;grid-auto-flow:column;grid-auto-columns:minmax(0,1.1fr);align-items:start!important;column-gap:10px;padding:5px 0!important;min-height:0!important}
+  .li:not(.phone) :is(.li-h,.li-r)>.li-c0{display:none!important}.li-h{position:static!important}.li-t{margin:0!important;min-width:0!important}.li .li-g h2{padding-inline:0!important}
+  .li:not(.phone) :is(.li-c,.li-go,.li-go>b,.li-edit,.li-under){display:inline!important;white-space:normal!important;overflow:visible!important;line-height:1.3!important;margin:0!important;padding:0!important;min-height:0!important}.li:not(.phone) .li-go>b+.nb{margin:0!important}.li:not(.phone) .li-r>.li-c{display:block!important}.li:not(.phone) .li-under{display:block!important}
+  /* an open panel is what is being read, so it is what is printed, all of it. The week and My Plan have a sheet of their own */
+  body:has(#leaf:not([hidden],.pl-reading)):not(:has(#v-week:not([hidden]),#v-plan:not([hidden]))){#page,#veil{display:none!important}#leaf,#leaf .leaf-head,#leaf .leaf-body{display:block!important;position:static!important;width:auto!important;height:auto!important;max-height:none!important;overflow:visible!important;margin:0!important;box-shadow:none!important;mask-image:none!important}#leaf .leaf-head{padding:0 0 12px!important}#leaf .leaf-body{padding:0!important}#leaf .round{display:none!important}}
 }

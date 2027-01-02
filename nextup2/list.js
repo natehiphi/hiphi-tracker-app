@@ -73,7 +73,7 @@ export { current as q };
 /** change(id, q): the list as somebody has just asked for it. It is the address now, and how the list opens next time */
 export function change(id, q) {
   const d = def(id), n = Object.fromEntries(Object.entries(q).filter(([, v]) => v != null && v !== '').map(([k, v]) => [k, String(v)])); if (d.whose && !n.who) n.who = 'all';
-  left.set(id, { me: M.me(), q: plainQ(n) }); const k = keepable(d, n); delete k.sort; const o = own(); (o.lists ||= {})[id] = k; saveMine(); if (APP.leafOpen) owed = { id, q: n }; APP.set({ q: n }); APP.say(title(id, n));
+  left.set(id, { me: M.me(), q: plainQ(n) }); const k = keepable(d, n); delete k.sort; const o = own(); (o.lists ||= {})[id] = k; saveMine(); if (APP.leafOpen) owed = { id, q: n }; APP.set({ q: n, step: n.open ? true : undefined }); APP.say(title(id, n));
 }
 // On a phone the filter is a step of its own in the browser's history. Closed, the address is the one from before it was opened: what was chosen there is written into the list's own step.
 let owed = null; addEventListener('popstate', () => { const o = owed; if (!o || APP.leafOpen) return; owed = null; if (now() === o.id) APP.set({ q: o.q }); });
@@ -88,7 +88,7 @@ const buttons = (id, q) => { const on = sides.get(id) === 'filter' && !phone(); 
 function chips(id, d, q) {
   const quick = d.chips.map((c, i) => { const ks = Object.keys(c.q), on = ks.every(k => q[k] === c.q[k]); return { i, c, ks, on }; }), off = new Set(quick.filter(x => x.on).flatMap(x => x.ks)), mine = F.isList(id, q);
   const more = mine ? [] : F.chosen(id, q).filter(x => !off.has(x.key)), any = quick.some(x => x.on) || more.length || mine, saved = F.lists(id).filter(l => l.id === mine?.id || !phone()).slice(0, 3);
-  const one = x => `<button type="button" class="li-chip" ${does('li-chip', x.i)} aria-pressed="${x.on}">${esc(x.c.say)} <em>${len(id, { ...without(d, plainQ(q), x.ks), ...x.c.q })}</em>${x.on ? icon : ''}</button>`;
+  const one = x => `<button type="button" class="li-chip" ${does('li-chip', x.i)} aria-pressed="${x.on}">${esc(typeof x.c.say === 'function' ? x.c.say(q) : x.c.say)} <em>${len(id, { ...without(d, plainQ(q), x.ks), ...x.c.q })}</em>${x.on ? icon : ''}</button>`;
   const l = [...quick.filter(x => x.on || !phone() || !any && !x.c.wide).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
     ...more.map((x, i) => `<button type="button" class="li-chip${i ? '' : ' li-gap'}" ${does('fi-set', x.key, x.value)} aria-pressed="true" aria-label="${esc(`${x.name}: ${x.say}. Take it off`)}">${esc(x.say)}${icon}</button>`), any && !mine && (more.length + off.size > 1) ? `<button type="button" class="li-clear" ${does('li-clear')}>Clear</button>` : ''].filter(Boolean);
   return `<div class="li-chips">${d.chips.length ? '' : d.above?.(q) || ''}${l.join('')}</div>`;
@@ -155,7 +155,7 @@ function look(id) {
     ...set('In groups', (d.groupings || []).map(([v, w], i) => one('li-group', v, (q.group || d.groupings[0][0]) === v, w))), ...(phone() ? [] : set('More columns', d.cols.filter(c => c.extra).map(c => one('li-col', c.key, x.includes(c.key), name(c), 'switch')), 'group')), ...(phone() ? [] : set('Rows', [['', 'Roomy'], ['close', 'Close together']].map(([v, w]) => one('li-rows', v, (own().rows || '') === v, w))))];
 }
 U.panel('list', id => now() === id && def(id) && ({ title: 'Sort', html: `<div class="li-look">${look(id).join('')}</div>`, foot: `<button type="button" class="btn main" ${does('close')}>Show the list</button>` }));
-export const sideOf = id => sides.get(id) || '', side = (id, what) => { const q = current(id); what ? sides.set(id, what) : sides.delete(id); if (q.open) { delete q.open; APP.set({ q }); } else APP.draw(); const e = boxes.get(id)?.querySelector(what ? '.li-side h2, .li-side button' : '.li-filter'); if (e && (what || !document.activeElement || document.activeElement === document.body)) e.focus({ preventScroll: true }); };
+export const sideOf = id => sides.get(id) || '', side = (id, what) => { const q = current(id); what ? sides.set(id, what) : sides.delete(id); if (q.open) { delete q.open; APP.set({ q, step: what ? undefined : false }); } else APP.draw(); const e = boxes.get(id)?.querySelector(what ? '.li-side h2, .li-side button' : '.li-filter'); if (e && (what || !document.activeElement || document.activeElement === document.body)) e.focus({ preventScroll: true }); };
 
 // ---------- the list as a road: Previous, Next ----------
 // The order is the one the list had when it was last seen, also when a change has moved the bill since. After a reload, or from a link, there is none, and no buttons.
@@ -194,7 +194,7 @@ export { sheet as export };
 const some = id => { const l = picks.get(id)?.size ? picked(id) : null; return l; }, ofThem = id => { const l = some(id); return l ? `the ${l.length} picked` : ''; };      // while some are picked, a copy or a file is of those
 const lines = id => { const d = def(id), q = current(id), c = d.cols.find(x => x.key === (q.sort || '').replace(/^-/, '')), p = ofThem(id);
   return [{ say: phone() ? 'Sort' : 'Sort and columns', now: c && typeof c.name === 'string' ? c.name : '', press: ['li-look', id] }, ...(d.pick ? [{ say: 'Pick several', press: ['li-several', id] }] : []), ...(d.change && !phone() ? [{ say: 'Change in the list', now: edits.has(id) ? 'On' : '', press: ['li-change', id] }] : []),
-    { say: p ? `Copy ${p}` : 'Copy for Sheets or Excel', press: ['li-copy', id] }, { say: p ? `Download ${p}` : 'Download a spreadsheet', press: ['li-file', id] }, ...(d.more || [])]; };
+    { say: p ? `Copy ${p}` : 'Copy for Sheets or Excel', press: ['li-copy', id] }, { say: p ? `Download ${p}` : 'Download a spreadsheet', press: ['li-file', id] }, ...(d.more || []), ...(x => x ? [{ say: 'Rename this list', press: ['fi-rename', x.id] }, { say: 'Remove this list', press: ['fi-drop', x.id] }] : [])(F.isList(id, q))]; };
 
 // ---------- what a press does ----------
 const run = p => p && APP.verbs[p[0]]?.(p[1], p[2]), to = (id, k) => { const d = def(id), r = base(d).find(x => d.key(x) === k); if (r) run(d.open(r)); }, show = (id, k) => { sides.delete(id); change(id, { ...current(id), open: k }); }, focus = (id, k) => { const e = reach(boxes.get(id), k); if (e) { e.querySelector('.li-go').focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } };

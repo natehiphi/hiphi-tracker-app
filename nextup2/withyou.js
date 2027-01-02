@@ -37,7 +37,7 @@ U.panel('behind', id => {
   const l = behindYou(), j = l.find(x => x.id === id) || l[0]; if (!j) return { title: 'It is done', html: '<p class="p-none">Nothing of your team’s is running out of time.</p>' };
   const who = M.others(j), shut = M.shutToday(j), rest = l.filter(x => x !== j), nudge = K.nudge(j);
   return { title: `${who.length ? M.any(who) : M.who(j)} ${who.length > 1 ? 'have' : 'has'} ${j.bill}`, sub: M.bill(j.bill).name, html: `<div class="wy-mate"><div class="pic">${K.clock(j.cap)}</div><p><b>${esc(shut ? `N${M.notYet(j).slice(1)}` : j.late ? M.lateSays(j) : M.left(j.cap))}</b><br>${esc(`${M.any(who)} ${K.isDoing(j)}`)}. ${esc(shut ? `The Capitol takes it late until ${M.when(j.cap)}.` : j.late ? '' : `The Capitol’s deadline is ${M.time(j.cap)}.`)}</p></div>
-    <div class="wy-do">${nudge}${K.help(j)}<button type="button" class="p-line" ${does('leaf', 'bill', j.bill)}>Open the bill${line('next', 24)}</button></div>${rest.length ? `<h2 class="p-h">Also behind</h2>${rows(rest.map(x => ({ t: short(x.cap), b: M.bill(x.bill).name, n: x.bill, more: `${M.any(M.others(x))} ${K.isDoing(x)}`, press: ['leaf', 'behind', x.id] })))}` : ''}` };
+    <div class="wy-do">${nudge}${K.help(j)}<button type="button" class="p-line" ${does('leaf', 'bill', j.bill)}>Open the bill${line('next', 24)}</button></div>${rest.length ? `<h2 class="p-h">Also late</h2>${rows(rest.map(x => ({ t: short(x.cap), b: M.bill(x.bill).name, n: x.bill, more: `${M.any(M.others(x))} ${K.isDoing(x)}`, press: ['leaf', 'behind', x.id] })))}` : ''}` };
 });
 
 // ---------- the list ----------
@@ -49,7 +49,7 @@ const group = (name, l) => l.length ? `<section><h2 class="wy-h">${name}</h2>${r
 // Two hearings of one bill are two jobs with the same words: the committee tells them apart, as on Next Up.
 const twin = j => j.h && M.nextUp().some(x => x !== j && x.bill === j.bill && x.kind === j.kind) ? `For ${M.committee(j.code).full}` : '';
 const downSays = id => (back => back ? `Put down, back ${/^\d/.test(back) ? `at ${back}` : back}` : '')(backSays(id));
-const jobRow = j => { const t = M.due(j).t, back = downSays(j.id); return { t: j.kind === 'check' ? 'Heard' : short(t), b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}`, more: [twin(j), back || (K.isLate(j) ? M.lateSays(j) : '')].filter(Boolean).join('. '), dot: true, press: ['job', j.id] }; };
+const jobRow = j => { const t = M.due(j).t, back = downSays(j.id); return { t: j.kind === 'check' ? 'Heard' : M.isPast(j) ? 'Late' : short(t), b: M.kind(j).title, hot: M.closing(j) ? M.left(j.cap) : '', n: `${M.bill(j.bill).name}, ${j.bill}`, more: [twin(j), back || (K.isLate(j) ? M.lateSays(j) : '')].filter(Boolean).join('. '), dot: true, press: ['job', j.id] }; };
 // The others of its kind, which the open job takes one after the other: each can be opened from here on its own.
 const jobRows = j => [jobRow(j), ...M.lineOfJob(j.id).slice(1).map(x => ({ t: '', b: '', n: `${M.bill(x.bill).name}, ${x.bill}`, more: downSays(x.id), dot: true, sub: true, press: ['job', x.id] }))];
 // By the end of today: the word over the rows says it, and there is no hour to name.
@@ -105,7 +105,7 @@ export const title = () => { const n = C.withYou().length, d = C.today().length;
 const dated = () => { const me = ME(), name = p => p?.name || (S.people || []).find(x => x.id === p)?.name, day = s => M.toT(`${s}T12:00:00-10:00`), l = [];
   M.bills().filter(b => b.stage !== 'stopped' && b.stage !== 'law').forEach(b => { const ask = M.askTodo(b.raw); (S.todos?.[b.id] || []).filter(t => !t.done && t.assignee_id === me && t.due_date && t !== ask).forEach(t => l.push({ at: day(t.due_date), b: t.title, n: `${b.name}, ${b.number}`, press: ['leaf', 'bill', b.number], tick: ['wy-todo', b.number, t.id] })); });
   if (M.admin()) (S.followups || []).filter(f => !f.done_at && f.advocate_id === me && f.due && M.dayOf(day(f.due)) > 0).forEach(f => l.push({ at: day(f.due), b: `Follow up with ${f.person?.name || name(f.person_id) || 'a supporter'}`, n: f.what, press: ['to', `#supporter/${f.person_id}`] }));
-  return l.map(x => ({ ...x, t: M.dayOf(x.at) < 0 ? M.date(x.at) : M.dayOf(x.at) === 0 ? 'Today' : short(x.at) })); };
+  return l.map(x => ({ ...x, n: M.dayOf(x.at) < 0 ? `Since ${M.date(x.at)}. ${x.n}` : x.n, t: M.dayOf(x.at) < 0 ? 'Late' : M.dayOf(x.at) === 0 ? 'Today' : short(x.at) })); };
 APP.verbs['wy-todo'] = (n, id) => APP.change(async () => { const b = M.bill(n), t = (S.todos?.[b.id] || []).find(x => String(x.id) === String(id)); await DB.updateTodo(b.id, t.id, { done: true }); saveStore();
   return { on: `todo:${id}`, bill: n, say: `“${t.title}” is done`, back: async () => { await DB.updateTodo(b.id, t.id, { done: false }); saveStore(); } }; }, { stay: true });
 // The same on the bill itself, whoever has it: the row above leads there, and there it has to stand as well (round 1). The ask for a hearing is a job of its own and not among them.
@@ -126,7 +126,7 @@ function list() {
 const bills = n => few(n, 'bill', 'bills'), asksRow = () => { const l = asksLater(); return l.length ? [{ t: short(M.due(l[0]).t), b: l.length === 1 ? M.kind(l[0]).title : 'Chairs to ask', n: l.length === 1 ? `${M.bill(l[0].bill).name}, ${l[0].bill}` : `${bills(l.length)}, the first by this day`, press: l.length === 1 ? ['leaf', 'bill', l[0].bill] : ['leaf', 'asks'] }] : []; };
 U.panel('asks', () => { const l = asksLater(); return { title: 'Chairs to ask', sub: l.length ? `For ${bills(l.length)}, each by the day it says` : '', html: l.length ? `<div class="wy">${rows(l.map(j => ({ t: short(M.due(j).t), b: `${M.bill(j.bill).name}, ${j.bill}`, n: M.kind(j).title, press: ['leaf', 'bill', j.bill] })))}</div>` : '<p class="p-none">No chair is left for you to ask later.</p>' }; });
 // What has no day near enough to be a job yet is not in the number, and is said beside it (round 1: "All 10" was not all).
-const besides = () => { const l = asksLater().length, t = dated().length, on = onBills(), also = [t ? few(t, 'to-do') : '', l ? `${few(l, 'chair')} to ask later` : ''].filter(Boolean).join(' and '); return [on, also && `${on ? 'and' : 'Also'} ${also}`].filter(Boolean).join(', '); };
+const besides = () => { const l = asksLater().length, t = dated().length, on = onBills(), due1 = dated().filter(d => M.dayOf(d.at) <= 0).length, also = [t ? `${few(t, 'to-do')}${due1 ? due1 === t ? ', due now' : `, ${due1} due now` : ''}` : '', l ? `${few(l, 'chair')} to ask later` : ''].filter(Boolean).join(' and '); return [on, also && `${on ? 'and' : 'Also'} ${also}`].filter(Boolean).join(', '); };
 U.panel('withyou', () => ({ title: title(), sub: besides(), html: list() }));
 APP.page('next-up/all', { of: 'next-up', name: () => 'All with you', draw: () => `<div class="ln-way">${back()}</div><h1 class="d">${esc(title())}</h1>${besides() ? `<p class="u-sub">${besides()}</p>` : ''}<div class="u-was leaf-body">${list()}</div>` });
 

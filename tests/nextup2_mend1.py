@@ -49,15 +49,15 @@ def approve_too_soon_says_so(p):
 def the_yellow_line(p):
     """The alarm names what is most urgent, for whoever runs the team too; the rest stands behind it"""
     for who in ('KR', 'NT'):
-        t = Copy(p, who); ok(t.text('#v-next-up .nx-yellow') == 'Patti: SB 3234, 30 minutes left', f'{who}: 30 minutes come before an hour', t.text('#v-next-up .nx-yellow')); t.pg.click('#v-next-up .nx-yellow'); s = t.leaf('Patti has SB 3234'); ok('Also behind' in s and 'SB 3076' in s, f'{who}: who else is behind', s[-300:])
+        t = Copy(p, who); ok(t.text('#v-next-up .nx-yellow') == 'Patti: testimony for SB 3234, 30 minutes left', f'{who}: 30 minutes come before an hour', t.text('#v-next-up .nx-yellow')); t.pg.click('#v-next-up .nx-yellow'); s = t.leaf('Patti has SB 3234'); ok('Also late' in s and 'SB 3076' in s, f'{who}: who else is behind', s[-300:])
         h = [r['height'] for r in t.js("() => [...document.querySelectorAll('#leaf .wy-do .btn')].map(e => { const r = e.getBoundingClientRect(); return { top: r.top, height: r.height }; })")]; y = t.js("() => [...document.querySelectorAll('#leaf .wy-do .btn')].map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))"); ok(len(y) >= 2 and max(y) - min(y) <= 1, f'{who}: its buttons stand on one line', [y, h]); t.done(f'yellow, {who}')
 
 @test
 def one_order(p):
     """the team's day is a timetable, by the clock alone; the list of all is in the order things are done: what closes within two hours, what is late, then the clock; each with its reason in words"""
     t = Copy(p, at='#picture/team'); t.go('#picture/team', '.team-rows'); r = t.js("() => [...document.querySelectorAll('#v-picture-team .team-rows li')].map(e => e.innerText.replace(/\\s+/g, ' '))"); n = [re.search(r'[HS]B \d+', x)[0] for x in r]
-    at = [minutes(x) for x in r]; ok(n[:3] == ['SB 3234', 'SB 3025', 'HB 1523'] and at == sorted(at), 'the team’s day: by the clock', r); of = dict(zip(n, r)); ok('1 hour left' in of['SB 3025'] and 'Past the deadline, accepted until 1:10 PM' in of['HB 1562'] and 'Behind, due at the Capitol by 2:00 PM' in of['SB 3076'], 'the reason stands in the row', r[:5]); t.shot('team')
-    t.go('#next-up/all', '.wy'); l = t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())"); w = t.text(f'{V} .wy'); ok(l[:3] == ['10:00 AM', '1:10 PM', '11:00 AM'] and 'HB 1562. Past the deadline, accepted until 1:10 PM' in w, 'all with you: a late one says so after its name', [l[:5], w[:400]]); ok(t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].every(e => e.scrollWidth <= e.clientWidth + 1)"), 'and no time runs into the words beside it'); t.done('order')
+    at = [minutes(x) for x in r]; ok(n[:3] == ['SB 3234', 'SB 3025', 'HB 1523'] and at == sorted(at), 'the team’s day: by the clock', r); of = dict(zip(n, r)); ok('1 hour left' in of['SB 3025'] and 'Late, still accepted until 1:10 PM' in of['HB 1562'] and 'Late by our own day, the Capitol’s deadline is 2:00 PM' in of['SB 3076'], 'the reason stands in the row', r[:5]); t.shot('team')
+    t.go('#next-up/all', '.wy'); l = t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].map(e => e.innerText.replace(/\\s+/g, ' ').trim())"); w = t.text(f'{V} .wy'); ok(l[:3] == ['10:00 AM', 'Late', '11:00 AM'] and 'HB 1562. Late, still accepted until 1:10 PM' in w, 'all with you: a late one says so after its name', [l[:5], w[:400]]); ok(t.js("() => [...document.querySelectorAll('.view:not([hidden]) .wy-t')].every(e => e.scrollWidth <= e.clientWidth + 1)"), 'and no time runs into the words beside it'); t.done('order')
 
 @test
 def yours_is_part_of_everyone(p):
@@ -91,7 +91,7 @@ def write_to_a_teammate(p):
 @test
 def colours_have_words(p):
     """no mark is told apart by its colour alone"""
-    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('behind' in s, 'behind in words', s)
+    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('1 late' in s, 'late in words', s)
     t.go('#week?who=all&due=1', '.wk-due1'); c = t.js("() => [...new Set([...document.querySelectorAll('.wk-due1')].map(e => getComputedStyle(e).getPropertyValue('--c').trim()))]"); ok(len(c) == 1, 'what is due: one quiet stripe', c); t.go('#ahead', '.ah-line'); c = t.js("() => [...new Set([...document.querySelectorAll('.ah-line')].map(e => getComputedStyle(e, '::before').backgroundColor))]"); ok(len(c) == 1, 'ahead: one quiet stripe', c); t.done('colours')
 
 @test
