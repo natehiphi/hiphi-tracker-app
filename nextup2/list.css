@@ -129,3 +129,4 @@
 .li-said{flex:none;margin-left:.6em;color:var(--quiet);font-size:var(--t1);font-weight:400}
 /* a message nobody here has read: the same yellow as in the menu, with its words for the ear */
 .li-new{flex:none;align-self:center;display:inline-block;width:12px;height:12px;margin-left:.6em;border-radius:0 6px 6px 0;background:var(--mate);box-shadow:inset 0 0 0 1.5px var(--ink)}
+@media (max-width:379px){.li-row.li-row .btn{padding-inline:10px}.li-row.li-row,.li-row .li-do.li-do{gap:6px}}
