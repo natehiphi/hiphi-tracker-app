@@ -7,6 +7,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as U from './ui.js';
 import * as T from './talk.js';
+import * as F from './fetched.js';
 import { PAGE as P } from './page.js';
 
 const { esc, does, line, nb } = K, cm = c => M.committee(c), who = p => p === M.me() ? 'You' : p, low = s => s.charAt(0).toLowerCase() + s.slice(1);
@@ -29,7 +30,7 @@ const member = (n, m, both) => { const l = M.legislator(m.id), x = m.stance, not
   return `<li><button type="button" class="billpage-go decides-one ${m.side}" ${does('leaf', 'member', `${m.id}|${n}`)}><b>${esc(l.name)}${m.role ? `<small>${m.role}</small>` : ''}</b><span>${x ? `<em>${esc(M.STANCE[x.v])}</em> ${stood(x)}` : both ? '' : h ? `<em>${h.say}</em> ${stood({ who: h.by, at: h.at })}` : 'Not asked yet'}${note?.contact_id ? `${x ? '. ' : ', '}${esc(who(M.nameOfId(note.contact_id)))} ${note.contact_id === M.meId() ? 'know' : 'knows'} them` : ''}</span>${line('next', 24)}</button></li>`; };
 const rowOf = (n, leg) => { const b = M.bill(n); return (S.stances || []).find(x => x.bill_id === b.raw.id && String(x.legislator_id) === String(leg)) || null; };
 export function draw(n) {
-  const b = M.bill(n), d = M.deciders(n), kept = new Set(M.notesOn(n).map(t => t.id)), notes = T.talks(t => kept.has(t.id)), talks = `<section class="decides-talks"><h3>Talks with legislators</h3>${T.block(`bill:${n}`, notes, { bill: n })}</section>`;
+  const b = M.bill(n), d = M.deciders(n), kept = new Set(M.notesOn(n).map(t => t.id)), notes = T.talks(t => kept.has(t.id)), lost = !DEMO && F.billTalks(b) === undefined, talks = `<section class="decides-talks"><h3>Talks with legislators</h3>${lost ? T.lost(`talks:${b.id}`) : ''}${T.block(`bill:${n}`, notes, { bill: n }, lost ? '' : undefined)}</section>`;
   if (!d) return `<div class="billpage-part"><p class="billpage-lead">${esc(waitsFor(b))}.</p>${talks}</div>`;
   const c = P.count(n), f = M.callFirst(n), l = f && M.legislator(f.id), w = M.moveOf(n), ask = w.job && M.asking(w.job), asking = ask && w.tone === 'yours', word = ask ? '' : K.promised(n); let call = '';
   // While a hearing is still yours to ask for, the call to make is in the field at the top: one first step, not two.

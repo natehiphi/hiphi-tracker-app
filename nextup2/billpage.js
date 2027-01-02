@@ -86,7 +86,7 @@ const points = { say: n => { const x = M.pointsOn(n), l = x.list.length; return 
 const theLines = (n, b) => [
   { key: 'testimony', name: 'Testimony', say: () => TEST.say(n), draw: () => TEST.draw(n) },
   { key: 'points', name: 'Talking points', say: () => points.say(n), draw: () => points.draw(n) },
-  { key: 'messages', name: 'Messages', say: () => TALK.say(n), mark: () => TALK.mark(n), draw: () => TALK.draw(n), after: el => { if (!el.closest('[hidden]') && !APP.leafOpen && TALK.news(n)) queueMicrotask(() => TALK.read(n)); } },
+  { key: 'messages', name: 'Messages', say: () => TALK.say(n), mark: () => TALK.mark(n), draw: () => TALK.draw(n), after: el => { if (!el.closest('[hidden]') && !APP.leafOpen && TALK.unseen(n)) queueMicrotask(() => TALK.read(n)); } },
   ...(VOTE.has(n) ? [{ key: 'decides', name: 'Who decides next', say: () => VOTE.say(n), draw: () => VOTE.draw(n) }] : []),
   ...(K.todosOn?.(n) || []),
   { key: 'facts', name: 'History and facts', say: () => FACTS.say(n), draw: () => FACTS.draw(n) },

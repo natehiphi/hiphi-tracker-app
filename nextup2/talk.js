@@ -119,6 +119,9 @@ export const list = (l, { leg, bill } = {}) => {
   return l.length ? `<ul class="talk-list">${l.map(one).join('')}</ul>` : '';
 };
 
+/** talks that could not be read: said, with a way to try again, or a page reads as if nobody had talked with them (round 2). key: as fetched.js asks for them, "talks:" and a bill or "leg:" and a legislator */
+export const lost = key => `<p class="u-note">The talks could not be read just now. <button type="button" class="p-quiet" ${does('talk-again', key)}>Try again</button></p>`;
+APP.verbs['talk-again'] = key => { F.forgetAll(key); APP.leafOpen ? APP.redraw() : APP.draw(); };
 /** block('bill:HB 1523', talks): the button, the newest three talks and the rest behind one press: the same on a bill, on an issue and beside a member */
 export const block = (arg, l, how = {}, none = 'Nobody has written down a talk yet.') => { const key = `talks:${arg}`, all = K.open.has(key), more = l.length > 4;
   return `<div class="talk-block"><button type="button" class="btn second small" ${does('leaf', 'talk', arg)}>Write down a talk</button>${l.length ? list(more && !all ? l.slice(0, 3) : l, how) : none ? `<p class="u-note">${esc(none)}</p>` : ''}${more ? `<button type="button" class="talk-open" data-key="${esc(key)}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${l.length}`}</button>` : ''}</div>`; };
@@ -173,7 +176,7 @@ U.panel('talk', a => {
   return { title: t ? 'Change this talk' : 'Write down a talk', sub: t ? `With ${namesOf(s.legs)}` : '',
     html: `<div class="u-form talk">${t ? '' : who(s)}
       <div class="u-field" data-talk="said"><label class="u-label" for="talk-said">What did they say?</label><textarea id="talk-said" rows="4" maxlength="4000" data-draft="${esc(words(open))}">${esc(K.drafts[words(open)] ?? (t ? t.text : ''))}</textarea><p class="u-miss" hidden>Write what they said first</p></div>
-      <div class="u-field"><label class="u-label" for="talk-about">What was it about?</label><select id="talk-about">${subjects(s)}</select></div>
+      <div class="u-field"><label class="u-label" for="talk-about">What was it about?</label><select id="talk-about"${t ? '' : ' aria-describedby="talk-next"'}>${subjects(s)}</select>${t ? '' : '<p class="u-note" id="talk-next">With a bill chosen, you are asked next where they stand.</p>'}</div>
       ${answer(s)}${t && t.answer === 'will_schedule' && M.can.promised ? `<div class="u-field"><p class="u-label">They promised a hearing</p>${named(s)}</div>` : ''}${when(s)}${team(s)}${t ? earlier(t) : ''}</div>`,
     foot: `<button type="button" class="btn main" ${does('talk-save')}>${t ? 'Save the change' : 'Save for the team'}${line('next', 28)}</button>${t ? `<button type="button" class="btn second" ${does('talk-gone', t.id)}>Remove this talk</button>` : ''}` };
 });

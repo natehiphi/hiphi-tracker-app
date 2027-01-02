@@ -11,6 +11,9 @@
 #v-week{
 .li-main{display:grid;grid-template-columns:minmax(0,1fr);align-content:start;position:relative}
 &:not(.as-list) .li-t{display:none}
+/* as a list: a name, and how its testimony stands, go on in a second line instead of being cut */
+&.as-list .li:not(.phone){.li-c,.li-go{white-space:normal;overflow:visible;line-height:1.35;text-wrap:pretty}.li-go{padding:10px 0}.li-c{padding-block:10px}.li-c:first-child{padding-block:0}}
+.wk-goes{display:flex;align-items:center;flex-wrap:wrap;gap:4px var(--s3)}
 /* which week, and what is due: on the title's line, at its end */
 .li-head{grid-area:1/1}.wk-go{grid-area:1/1;align-self:start;justify-self:end;margin-top:60px;display:flex;align-items:center;gap:var(--s3)}
 .li-head h1.d{padding-right:470px}
@@ -31,7 +34,9 @@
 .wk-cell{grid-row:2;grid-column:var(--d);display:grid;gap:var(--s3);padding-bottom:var(--s4);min-width:0}
 .wk-cell.due{grid-row:4;gap:var(--s2)}
 .wk-empty,.wk-note{color:var(--quiet)}.wk-note{padding:var(--s2) 0}
-.wk-duehead{grid-column:1/-1;grid-row:3;margin:0 0 var(--s3);padding-top:var(--s4);border-top:1px solid var(--line);font-size:var(--t3);font-weight:700}
+.wk-cell.due h3{font-size:16px;font-weight:650;color:var(--quiet)}
+.wk-duein{justify-self:start;min-height:32px;font-size:16px;text-align:left;color:var(--quiet);border-radius:var(--s1)}.wk-duein:hover{color:var(--ink);text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:2px}
+.wk-duehead{scroll-margin-top:var(--s2);grid-column:1/-1;grid-row:3;margin:0 0 var(--s3);padding-top:var(--s4);border-top:1px solid var(--line);font-size:var(--t3);font-weight:700}
 
 /* a hearing: when and where; our bills in it, each with how our testimony stands; who goes. The whole of it opens its page, a bill in it opens the bill. */
 .wk-hear{position:relative;display:grid;grid-template-columns:minmax(0,1fr);gap:10px;padding:13px 12px 12px 18px;border-radius:0 var(--r2) var(--r2) 0;background:var(--white);box-shadow:inset 0 0 0 1px var(--line)}
@@ -83,7 +88,7 @@
 .wk-in{display:block;margin:0}
 .wk-day{display:block;margin:0 -16px;padding:0 16px var(--s3)}.wk-day.on{background:var(--warm)}.wk-ground{display:none}
 .wk-head{position:sticky;top:0;z-index:2;margin:0 -16px;padding:10px 16px 6px;background:var(--white)}.wk-day.on .wk-head{background:var(--warm)}
-.wk-cell{padding:0}.wk-cell.due{padding-top:var(--s3)}.wk-cell h3{font-size:var(--t2);font-weight:700}
+.wk-cell{padding:0}.wk-duein{min-height:44px}.wk-cell.due{padding-top:var(--s3)}.wk-cell h3{font-size:var(--t2);font-weight:700}
 .wk-hear{padding:14px 14px 12px 20px}.wk-you{min-height:44px}.wk-me{min-height:44px;border-radius:0 22px 22px 0;padding:0 18px 0 14px}.wk-letter.yours{min-height:44px;margin:-4px 0 -8px}.wk-bill .wk-name{display:inline-block;padding:9px 0;min-height:44px}.wk-bills{gap:0}
 .wk-before{font-size:var(--t2);color:var(--quiet);margin-top:var(--s4);padding-top:var(--s4);border-top:1px solid var(--line)}
 .wk-end,.wk-end.wk-first{display:block}.wk-none .btn{min-height:44px}

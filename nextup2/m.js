@@ -421,7 +421,7 @@ export function issueStands(bills, { over = false, earlier = false } = {}) {
   return say(n === 1 ? 'One bill alive, ' : `${n} bills alive, `, phrase, rest.length ? [`${n} alive`, ...rest].join(', ') : cap(phrase));
 }
 export const slug = s => plain(s).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''), issueRow = x => (db.issues || []).find(i => i.name === x || i.slug === x || i.id === x || slug(i.name) === String(x).toLowerCase()) || null, issueOf = sl => issueRow(String(sl))?.name || null, issueNames = () => (db.issues || []).filter(i => !i.archived_at).map(i => i.name).sort((a, b) => a.localeCompare(b));
-const wordsOf = l => (Array.isArray(l) ? l : []).map(x => String(typeof x === 'string' ? x : x?.text || '').trim()).filter(Boolean);
+export const wordsOf = l => (Array.isArray(l) ? l : []).map(x => String(typeof x === 'string' ? x : x?.text || '').trim()).filter(Boolean);
 export const points = name => wordsOf(issueRow(name)?.talking_points);
 /** what to say on one bill: its own points; when it has none, those of its issue */
 /** points added to a bill or an issue that still wait for an admin's yes */

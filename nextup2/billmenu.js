@@ -12,7 +12,7 @@ import { APP } from './app.js';
 import * as U from './ui.js';
 
 const { esc, does, line } = K, plain = m => { throw Object.assign(new Error(m), { plain: true }); }, few = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`;
-const OURS = { 2: 'We strongly support it', 1.5: 'We support it, with changes', 1: 'We support it', 0: 'We are neutral on it', '-1': 'We oppose it', '-2': 'We strongly oppose it', m: 'We only monitor it', null: 'No position yet' };
+const OURS = { 2: 'We strongly support it', 1.5: 'We support it, with changes', 1: 'We support it', 0: 'We are neutral, with comments', '-1': 'We oppose it', '-2': 'We strongly oppose it', m: 'We only monitor it', null: 'No position yet' };
 const { camps, campName } = L, inCamp = b => S.billCampaigns?.[b.raw.id] || [], muted = b => !!S.mutes?.has(b.raw.id);
 
 /** the coalitions it is with, by the name the team says */
@@ -22,7 +22,7 @@ export function facts(n) {
   const b = M.bill(n), live = b.stage !== 'stopped', own = M.isLead(b), fol = M.follows(b), small = APP.phone.matches, said = w => `<span class="billmenu-said">${esc(w)}</span>`;
   const pos = small && b.position !== null ? M.POSITION[b.position] : OURS[b.position], lead = b.leads.length ? M.leadSays(b) : 'Nobody leads';
   return [
-    live ? U.menu(`billmenu-position:${n}`, pos, () => [2, 1, -1, -2, 0, 'm'].map(v => ({ say: `${M.POSITION[v]}${v === 'm' ? ', no testimony' : ''}`, now: b.position === v ? 'Now' : '', press: ['position', n, v] }))) : said(pos),
+    live ? U.menu(`billmenu-position:${n}`, pos, () => [2, 1, -1, -2, 0, 'm'].map(v => ({ say: `${M.POSITION[v]}${v === 'm' ? ', no testimony' : v === 0 ? ', with comments' : ''}`, now: b.position === v ? 'Now' : '', press: ['position', n, v] }))) : said(pos),
     !live || !M.mayLead(b) ? said(lead) : U.menu(`billmenu-lead:${n}`, lead, () => [
       !own && M.offersLead(b) && { say: b.leads.length && M.can.leads ? `Lead it with ${M.list(b.leads)}` : 'Lead it', press: ['lead', n] },
       { say: b.leads.length ? 'Change the lead' : 'Choose a lead', press: ['leaf', 'billmenu-lead', n] },
@@ -31,6 +31,13 @@ export function facts(n) {
     U.menu(`billmenu-more:${n}`, 'More', () => more(n)),
   ];
 }
+// Why it cannot be muted or taken off our list, and when it can (round 2: each line sent to the other, and neither said a day).
+const muteSay = n => { const h = M.hearingsOf(n)[0]; return muted(M.bill(n)) ? '' : h ? ` You can mute it for yourself once its hearing ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)} is over.` : ' You can mute it for yourself.'; };
+const sentOn = n => (S.drafts?.[M.bill(n).raw.id] || []).some(d => !/^(draft|cancelled|filed)$/.test(d.status));
+const staySay = n => { const b = M.bill(n), admins = (S.advocates || []).filter(a => a.is_admin && a.active !== false && a.id !== M.meId()).map(a => M.nameOfId(a.id)); return {
+  'Testimony on its way': sentOn(n) ? `Our testimony on ${n} has been sent on, so it stays on our list.${muteSay(n)}` : `Testimony on ${n} is being written. ${K.mayNone(n) ? 'Say first, under Testimony, that we send none this time' : `${b.leads.length ? M.any(b.leads) : 'Whoever leads it'} can say, under Testimony, that we send none this time`}. Then it can go.`,
+  'Testimony went in': `Our testimony on ${n} went in. It stays on our list, so that the record is complete.${muteSay(n)}`,
+  'On the public page': `${n} is on the public page, so it stays on our list. ${M.admin() || !admins.length ? 'It has to come off that page first, and that is not done here.' : `Ask ${M.any(admins)} to take it off that page first.`}${muteSay(n)}` }[M.keeps(n)]; };
 // Seven lines at the most. On a phone Follow is here, and "Correct the stage" stands beside where the bill is, in History and facts.
 function more(n) {
   const b = M.bill(n), live = b.stage !== 'stopped', h = M.hearingsOf(n)[0], c = inCamp(b).length, i = b.issues, small = APP.phone.matches;
@@ -110,7 +117,7 @@ Object.assign(APP.verbs, {
     if (h) return APP.trouble({ plain: true, message: `${n} has a hearing in ${M.stopName(h.by)} ${M.dayOf(h.at) > 1 ? `on ${M.date(h.at)}` : M.day(h.at)}. It can be muted once that hearing is over.` });
     let r = null; try { r = riskOf(b.raw); } catch { /* it has no deadline */ } return r ? APP.leaf('billmenu-mute', n) : APP.change(() => mute(n), { stay: true }); },
   // A line that is missing says nothing: it stands there with its reason, as Mute does.
-  'billmenu-stays': n => APP.trouble({ plain: true, message: { 'Testimony on its way': `Testimony on ${n} is on its way. Send none this time first, then it can go.`, 'Testimony went in': `Our testimony on ${n} went in. It stays on our list, so that the record is complete. You can mute it for yourself.`, 'On the public page': `${n} is on the public page, so it stays on our list. You can mute it for yourself.` }[M.keeps(n)] || `${n} can go now. Press it again.` }),
+  'billmenu-stays': n => APP.trouble({ plain: true, message: staySay(n) || `${n} can go now. Press it again.` }),
   'billmenu-camp': (n, id) => APP.change(() => camp(n, id), { stay: true }),
   'billmenu-off': (n, id) => { const b = M.bill(n); return APP.change(() => b.issues[0]?.id === id && b.issues.length === 1 ? A.moveIssue(n, null) : also(n, id, false), { stay: true }); },
   'billmenu-link': async n => { try { await navigator.clipboard.writeText(address(n)); APP.tell(`The link to ${n} is copied`); } catch { APP.leaf('billmenu-copy', n); } },

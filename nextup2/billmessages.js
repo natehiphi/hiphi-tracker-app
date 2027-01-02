@@ -12,19 +12,21 @@ const { esc, does, line } = K, plain = m => { throw Object.assign(new Error(m), 
 const named = t => esc(t).replace(new RegExp(`@(${M.people().join('|')})\\b`, 'gi'), m => `<b>${m}</b>`), cut = (s, n) => s.length > n ? `${s.slice(0, n - 1).replace(/\s\S*$/, '')}…` : s;
 
 // ---------- new, and read ----------
-// New is what somebody else wrote after this person last had the messages open, meant for them by name or not: the same as in the staff app. What was new stays marked for as long as the bill is open.
+// New is what somebody else wrote to this person, by name or as one of those on the bill, after they last had the messages open: the same that counts at their name on top (round 2: the bill said 3 new, the top none). What was new stays marked for as long as the bill is open.
 const seenAt = id => [store.read?.[`chat-${id}`]?.[M.meId()], S.chatSeen?.[id]].filter(Boolean).sort().pop() || '', wasNew = new Map();
 // Whoever has written since has read what stood there.
-const unread = n => { const b = M.bill(n); if (!b) return []; const l = M.talk(n), at = [seenAt(b.id), ...l.filter(t => t.who === M.me()).map(t => String(t.raw.created_at))].sort().pop(); return l.filter(t => t.who !== M.me() && String(t.raw.created_at) > at); };
-/** how many are new on this bill */
-export const news = n => unread(n).length;
+const unread = n => { const b = M.bill(n); if (!b) return []; const l = M.talk(n), at = [seenAt(b.id), ...l.filter(t => t.who === M.me()).map(t => String(t.raw.created_at))].sort().pop(); return l.filter(t => t.who !== M.me() && String(t.raw.created_at) > at); }, mineNew = n => unread(n).filter(t => M.forMe(t));
+/** how many are new for this person on this bill */
+export const news = n => mineNew(n).length;
+/** whether anything stands there that has not been on their page yet, for them or not */
+export const unseen = n => unread(n).length > 0;
 /** whether they were new when the bill was opened: the line stays open once they count as read */
 export const opened = n => !!wasNew.get(n)?.size;
 /** another bill: what was new on the one before is not new the next time */
 export const forget = n => [...wasNew.keys()].forEach(k => { if (k !== n) wasNew.delete(k); });
 /** the messages stand on the page now, so they are read. The database keeps up to when, for each bill */
 export async function read(n) {
-  const l = unread(n), b = M.bill(n); if (!l.length) return; wasNew.set(n, new Set([...(wasNew.get(n) || []), ...l.map(t => t.id)]));
+  const l = unread(n), b = M.bill(n); if (!l.length) return; wasNew.set(n, new Set([...(wasNew.get(n) || []), ...mineNew(n).map(t => t.id)]));
   if (DEMO) { (store.read[`chat-${b.id}`] ||= {})[M.meId()] = l.map(t => t.raw.created_at).sort().pop(); saveStore(); }
   await DB.markChatSeen(b.id).catch(e => console.warn('messages read:', e?.message || e)); M.refresh('own');
 }
@@ -34,7 +36,7 @@ export function say(n) { const l = M.talk(n), t = l[l.length - 1]; return t ? `$
 export const mark = n => { const c = news(n); return c > 1 ? String(c) : c > 0; };
 const FEW = 6;
 export function draw(n) {
-  const b = M.bill(n), l = M.talk(n), key = `talk-all:${n}`, all = K.open.has(key), show = l.length > FEW + 1 && !all ? l.slice(-FEW) : l, fresh = new Set([...(wasNew.get(n) || []), ...unread(n).map(t => t.id)]);
+  const b = M.bill(n), l = M.talk(n), key = `talk-all:${n}`, all = K.open.has(key), show = l.length > FEW + 1 && !all ? l.slice(-FEW) : l, fresh = new Set([...(wasNew.get(n) || []), ...mineNew(n).map(t => t.id)]);
   const one = t => { const own = t.who === M.me(), k = `msg:${t.id}`, on = K.open.has(k), sure = K.open.has(`gone:${t.id}`);
     return `<li class="${own ? 'own' : ''}"><button type="button" class="billmsg-by" aria-expanded="${on}" ${does('billmessages-open', t.id)}>${fresh.has(t.id) ? '<i class="billmsg-new">New</i>' : ''}<span>${esc(M.saidBy(t))}</span><span class="sr">, reply, copy or take back</span>${DOTS}</button><p>${named(t.text)}</p>${M.became?.(t) ? `<p class="u-note">${esc(M.became(t))}</p>` : ''}${!on ? '' : sure ? `<div class="billpage-also"><p class="u-note">People may have it already, and it cannot be put back.</p><button type="button" class="p-quiet" ${does('billmessages-back', t.id)}>Take it off the bill</button><button type="button" class="p-quiet" ${does('billmessages-sure', t.id)}>Keep it</button></div>`
       : `<div class="billpage-also">${own ? '' : `<button type="button" class="p-quiet" ${does('billmessages-reply', n, t.who)}>Reply</button>`}<button type="button" class="p-quiet" ${does('copy', t.text)}><span>Copy</span> <i></i></button>${own || M.admin() ? `<button type="button" class="p-quiet" ${does(DEMO ? 'billmessages-back' : 'billmessages-sure', t.id)}>Take it back</button>` : ''}</div>`}</li>`; };

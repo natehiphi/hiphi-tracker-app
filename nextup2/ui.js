@@ -17,6 +17,8 @@ APP.topsHtml = tops;
 /** panel('talk', arg => ({ title, sub?, html, foot?, after?(el) })): opened with APP.leaf('talk', arg). foot: html that stays in sight at the foot, one dark button */
 export const panel = (id, draw) => K.place(id, arg => { const p = draw(arg) || { title: 'This is not here any more', html: '' };
   return { title: esc(p.title), sub: p.sub ? esc(p.sub) : '', tone: 'none u-panel', html: `${p.html || ''}${p.foot ? `<div class="p-foot u-foot">${p.foot}</div>` : ''}`, after: p.after }; });
+/** after: typeIn puts the cursor into the first field on a laptop, in a panel that is opened to type something (round 2). On a phone the keyboard would hide the rest. */
+export const typeIn = () => { if (!APP.phone.matches) setTimeout(() => { const i = document.querySelector('#leaf input[type=text],#leaf textarea'); if (i && document.activeElement?.id === 'leaf-title') i.focus({ preventScroll: true }); }, 60); };
 /** a panel of today's, drawn as a page. head: false leaves its title out, for a page that says it itself */
 export const asPage = (id, arg, { title, sub, head = true } = {}) => { const p = APP.places[id](arg); return { html: `${head ? `<h1 class="d">${title || p.title}</h1>` : ''}${sub ?? p.sub ? `<p class="u-sub">${sub ?? p.sub}</p>` : ''}<div class="u-was leaf-body">${p.html}</div>`, after: p.after }; };
 

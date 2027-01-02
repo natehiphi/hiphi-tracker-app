@@ -22,9 +22,18 @@ let outside = { asked: '', rows: null }, wait = 0, at0 = null;
 // "who chairs transportation" finds the chair and "dental hygienist testimony" finds the bill and its letters. It gives up before it feels slow.
 const SMALL = /^(who|whos|what|whats|when|where|which|how|does|do|did|it|its|be|next|heard|years?|last|show|find|open|we|our|us|has|have|about|from|most)$/i, OLD = /testimon|letter|earlier|last year|old/i;
 const full = (x, q) => { const s = q.trim().toLowerCase().replace(/ & /g, ' and '), t = x.title.toLowerCase(); return x.type === 'committee' && (t === s || (s.includes(' ') && t.replace(/^(senate|house) /, '') === s)); };
+// "What is a hearing", "what does deferred mean": the word itself, from Help, and then what else has it. Whoever asks so wants to know what it is, not a bill with the word in it (round 2).
+const MEANS = /^what(?:['’]?s| is| are| does)\s+(?:an?\s+|the\s+)?(.+?)(?:\s+mean)?\s*\??$/i;
+function meaning(q) {
+  const m = MEANS.exec(q.trim()), t = m && M.plain(m[1]), w = t && (APP.words || []).find(x => [t, t.replace(/s$/, '')].includes(M.plain(x[0]))); if (!w) return null;
+  const r = search(m[1], { part: true }); return [{ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }, ...r.filter(x => x.type !== 'word' || x.id !== w[0])];
+}
 function ask(q) {
   const start = performance.now(), late = () => performance.now() - start > 30;
-  let r = search(q, { outside: outside.asked === q ? outside.rows : null, older: older.asked === q ? older.rows : null });
+  let r = search(q, { outside: outside.asked === q ? outside.rows : null, older: older.asked === q ? older.rows : null }); const word = r[0]?.type !== 'ask' && meaning(q); if (word) return word;
+  // Where somebody lives is looked up in the box of People, Legislators, and nowhere else (round 2: here it only found nothing). It goes there from hand to hand, never in an address.
+  if (STREET.test(q) || !r.length && E.isAddress(q)) return [{ type: 'act', id: 'home', title: 'Look up who represents this address', sub: 'In People, Legislators', press: ['find-home', q.slice(q.search(/\d/))] }, ...r];
+  const one = !r.length && E.single(q); if (one) { r = search(one, { part: true }); if (r.length) words = E.split(one).map(w => w.replace('$', '')); }      // "masks"
   if (!r.length) {
     const typed = q.trim().split(/\s+/), w = typed.filter(x => !SMALL.test(x)).map(x => x.replace(/^(chair|bill|hearing|letter)s$/i, '$1')).slice(0, 7);
     if (w.length && w.join(' ') !== typed.join(' ')) r = search(w.join(' '), { part: true });
@@ -85,7 +94,8 @@ const plainRow = r => row(lit(r.title), r.sub && esc(r.sub));
 const phoneOf = r => r.type === 'legislator' ? M.legislator(r.id)?.phone : r.type === 'committee' ? M.committee(r.id).phone : '';
 
 const FAILED = '<p class="s-none">Bills that are not on our list could not be searched just now. Type again to try again.</p>', chev = K.line('next', 24);
-const option = (r, i, q) => { const tel = r.type === 'legislator' && phoneOf(r); return `<div class="fd-one" role="presentation"><button type="button" role="option" tabindex="-1" id="s-${i}" class="fd-r" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r)}</span></button>${tel ? `<a class="btn second small fd-call" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}" title="${esc(tel)}" aria-label="Call ${esc(r.title)}, ${esc(tel)}">Call</a>` : ''}</div>`; };
+// On a laptop the number itself: what one does with it there is dial it on another phone, and it showed only under the pointer (round 2).
+const option = (r, i, q) => { const tel = r.type === 'legislator' && phoneOf(r); return `<div class="fd-one" role="presentation"><button type="button" role="option" tabindex="-1" id="s-${i}" class="fd-r" data-do="pick" data-a="${i}" aria-selected="${i === at}"><span class="s-m">${(rows[r.type] || plainRow)(r)}</span></button>${tel ? `<a class="btn second small fd-call" href="tel:${esc(tel.replace(/[^\d+]/g, ''))}" title="${esc(tel)}" aria-label="Call ${esc(r.title)}, ${esc(tel)}">${small() ? 'Call' : esc(tel)}</a>` : ''}</div>`; };
 const group = (name, body) => `<div class="fd-g" role="group" aria-label="${esc(name)}"><p class="fd-n" aria-hidden="true">${esc(name)}</p><div class="fd-l">${body}</div></div>`;
 /** the testimony we wrote about it, in one line under the bills: it stood in the answers only when the word testimony was typed too */
 const written = q => { if (/^[hs]c?[br]\s*\d/i.test(q)) return ''; const n = M.pastLetters(words.join(' ')).length; return n ? `<button type="button" class="fd-all" ${K.does('find-letters')}>${n} ${n === 1 ? 'testimony' : 'testimonies'} we wrote${chev}</button>` : ''; };
@@ -166,6 +176,7 @@ function pick(i) {
     default: return APP.open(r.type, r.id);      // bill, issue, legislator, committee, hearing, supporter: each has its page, and Back comes back here
   }
 }
+APP.verbs['find-home'] = v => { APP.verbs['find-to']('#legislators?who=all'); requestAnimationFrame(() => { const i = $('#people-q-legislators'); if (!i) return; i.value = v; i.focus({ preventScroll: true }); i.dispatchEvent(new Event('input', { bubbles: true })); }); };
 APP.verbs['find-to'] = hash => { if (small()) box.blur(); else { show(false); box.value = ''; } APP.to(hash); };
 
 const GLASS = '<svg width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><circle cx="8.6" cy="8.6" r="5.8" fill="none" stroke="currentColor" stroke-width="2.4"/><path d="m13 13 4.4 4.4" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"/></svg>';

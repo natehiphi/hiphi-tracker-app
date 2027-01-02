@@ -6,7 +6,7 @@ import { ymd } from './time.js';
 import { codesOf } from '../staff6/model.js';
 const box = new Map();
 // A question that gets no answer at all in this time counts as not read: the page says so, and asks again when it is opened later. Without it a page waited for ever, without a word (R-451).
-const LONGEST = 20e3, inTime = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in 20 seconds')), LONGEST); })]).finally(() => clearTimeout(t)); };
+const LONGEST = 20e3; export const inTime = p => { let t; return Promise.race([p, new Promise((_, no) => { t = setTimeout(() => no(new Error('no answer in 20 seconds')), LONGEST); })]).finally(() => clearTimeout(t)); };
 /** ask(key, fn): the answer, or null while it is on its way, or undefined when it could not be read */
 export function ask(key, fn) {
   const x = box.get(key); if (x) return x.v; const y = { v: null }; box.set(key, y);
@@ -42,5 +42,5 @@ export async function searchLive(q) {
 export const yearSay = r => `${r.session_year || SESSION_YEAR}${!r.stage ? '' : /^(dead|vetoed)$/.test(r.stage) ? ', stopped' : /^(enacted|law)$/.test(r.stage) ? ', it is law' : ', alive'}`;
 /** every talk with one legislator, and every talk about one bill: read once each, then part of M's notes */
 export const legTalks = id => ask(`leg:${id}`, async () => { const row = (S.legislators || []).find(l => String(l.id) === String(id)); return row ? DB.legNotes(row.id) : []; });
-export const billTalks = b => ask(`talks:${b.id}`, async () => { const l = await DB.conversations({ billId: b.id }).catch(() => []); const rows = Array.isArray(l) ? l : []; rows.forEach(r => { if (r && r.id && r.legislator_id && !DEMO) { S.chairAsks = S.chairAsks || []; if (!S.chairAsks.some(x => x.id === r.id)) S.chairAsks.push(r); } }); return rows; });
+export const billTalks = b => ask(`talks:${b.id}`, async () => { const l = await DB.conversations({ billId: b.id }); const rows = Array.isArray(l) ? l : []; rows.forEach(r => { if (r && r.id && r.legislator_id && !DEMO) { S.chairAsks = S.chairAsks || []; if (!S.chairAsks.some(x => x.id === r.id)) S.chairAsks.push(r); } }); return rows; });
 export const readUrl = raw => { const u = capitolUrl(raw); return /^https:/.test(u) ? u : ''; };
