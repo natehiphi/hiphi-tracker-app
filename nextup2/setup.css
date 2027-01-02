@@ -30,3 +30,5 @@
 /* On a phone the line that says "saved" lies over the foot of a panel: while it is there the panel goes on below it, so that its last button can still be brought into sight. */
 @media (max-width:999px){body:has(#undo:not([hidden])) #leaf .leaf-body:has(.s2-acts,.s2-go){padding-bottom:104px}}
 @media (max-width:999px){.s2-which summary{min-height:44px;line-height:44px}}
+/* what waits for a yes, on the paper of an admin's first page: a line for each, and the line is the way to it */
+.s2-waits{margin:-14px 0 -12px;border:0}.s2-waits li:last-child{border:0}.sheet .s2-waits button{grid-template-columns:minmax(0,1fr) 24px;gap:0 var(--s4)}.s2-waits b{font-size:inherit}.s2-waits :is(b,span){grid-column:1}.s2-waits svg{grid-column:2;grid-row:1/span 2}

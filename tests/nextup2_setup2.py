@@ -68,6 +68,7 @@ FAILS = ('500', 'no answer', 'Failed to load')
 @test
 def connect(p):
     t = Setup(p, 'connect'); s = t.text('.ln-in'); ok('Slack and the hearing calendar are connected' in s and 'Email to the public is off' in s and '#hearing-alerts-2027' in s, 'connect: what is connected, and that email to the public is off', s)
+    rows = t.pg.eval_on_selector_all('.ln-in .s2-rows button', "l => l.map(b => b.innerText.replace(/\\s+/g, ' ').trim())"); ok(rows[0] == 'Where hearing alerts go To the lead and followers of each bill we support or oppose, in Slack' and rows[1].endswith('in #hearing-alerts-2027'), 'connect: who gets the alerts, and the channel only where the daily list is', rows[:2])
     ok(not t.pg.locator('.ln-in [role=switch]').count() and 'Email to the public is on' not in s, 'connect: no switch for email to the public'); t.shot('connect')
     s = t.leaf('setup-where'); ok(t.pg.locator('#leaf .u-chip[aria-pressed=true]').count() == 2, 'where: the positions chosen now are marked', s); t.pg.locator('#leaf .u-chip', has_text='Neutral').click(); t.fill('The team’s channel', '#alerts'); t.send()
     w = t.sent('app_settings'); v = one(w[-1][1]) if w else {}; ok(v.get('key') == 'slack' and v['value'] == {**SLACK, 'main_channel': '#alerts', 'positions': ['support', 'oppose', 'neutral']} and 'updated_at' in v, 'where: the whole setting is saved, with only this changed', v)
@@ -94,11 +95,11 @@ def keys(p):
 @test
 def checklist(p):
     t = Setup(p, 'session'); s = t.text('.ln-in'); t.shot('session'); ok('2 things are not ready yet, 1 of them urgent' in s and '2 people have not signed in yet Urgent. Kevin and Lauren' in s and 'can sign in' not in s and 'Public words' not in s, 'checklist: what is not ready, with names, without what is for the public page', s)
-    ok(t.pg.locator('#v-setup .ln-row .ln-mark').first.inner_text() == '1', 'checklist: the number of urgent things stands on the line')
-    r = t.pg.locator('#v-setup .ln-row').first.evaluate("e => e.textContent"); ok('1 to look at. 2 things' in r, 'checklist: read out, the number does not run into the words', r); t.press('.ln-in .u-rows button >> nth=0', 600); ok('#setup/team' in t.pg.evaluate('location.hash') and t.pg.locator('.ln-in .s2-rows li').count() == 2, 'checklist: a line opens the thing itself, as many as it says', [t.pg.evaluate('location.hash'), t.text('.ln-in')[:300]])
+    r = t.pg.locator('#v-setup .ln-row').first.evaluate("e => [e.textContent, (e.querySelector('.ln-mark')?.textContent || '').replace(/\\D/g, '')]"); ok('2 things are not ready yet, 1 urgent' in r[0] and r[1] == '', 'checklist: one number leads the line, and how many are urgent is said in words', r)
+    ok('Session dates' in s and 'Which House and Senate committees match' in s and 'Already in order' in s, 'checklist: rows in words of every day', s); t.press('.ln-in .u-rows button >> nth=0', 600); ok('#setup/team' in t.pg.evaluate('location.hash') and t.pg.locator('.ln-in .s2-rows li').count() == 2, 'checklist: a line opens the thing itself, as many as it says', [t.pg.evaluate('location.hash'), t.text('.ln-in')[:300]])
     t.pg.evaluate("location.hash = '#setup/session'"); t.pg.wait_for_timeout(500); t.press('.ln-in .u-rows button >> nth=1', 500); ok('Do one full rehearsal' in t.text('#leaf') and '[TEST]' not in t.text('#leaf'), 'checklist: one that nobody can check opens its words', t.text('#leaf')); t.press('#leaf [data-do=session-mark]')
     v = t.setting('readiness')['rehearsal']; ok(v['done'] is True and set(v) == {'done', 'note', 'by', 'at'} and v['by'] == t.rec.me['initials'], 'checklist: marked as done, as v6 marks it', v); s = t.text('.ln-in'); ok('One thing is not ready yet' in s, 'checklist: it is off the list', s[:200]); t.undo(); ok(not (t.setting('readiness') or {}).get('rehearsal'), 'checklist: Undo', t.setting('readiness'))
-    t.rec.down.add('readiness'); t.press('.ln-in [data-do=session-check]', 900); ok('could not be read just now' in t.text('.ln-in') and 'Its days' in t.text('.ln-in'), 'checklist: no answer is said, the rest of the page stands', t.text('.ln-in')[:200]); t.done('checklist', FAILS)
+    t.rec.down.add('readiness'); t.press('.ln-in [data-do=session-check]', 900); ok('could not be read just now' in t.text('.ln-in') and 'Session dates' in t.text('.ln-in'), 'checklist: no answer is said, the rest of the page stands', t.text('.ln-in')[:200]); t.done('checklist', FAILS)
 
 @test
 def says_what_is_wrong(p):
@@ -108,7 +109,7 @@ def says_what_is_wrong(p):
     t = Setup(p, 'session', setup=with_more)
     s = t.text('.ln-in'); ok('Check the testimony template' in s and 'Not yet: Something newer' in s and 'ask Claude' not in s, 'what is wrong: each line says it, a check that is newer than this page too', s[:700])
     t.pg.evaluate("window.__nextup.APP.leaf('setup-check', 'template')"); t.pg.wait_for_selector('#leaf [data-do=session-mark]'); l = t.text('#leaf'); a = t.pg.locator('#leaf a[href^="https://drive.google.com/"]'); ok(a.count() == 1 and 'TESTIMONY_DEADLINE' in l and 'VICE_CHAIR' in l and 'ask Claude' not in l, 'what is wrong: the template, where it is and which fields it has', l)
-    t.pg.evaluate("window.__nextup.APP.leaf('setup-checks')"); t.pg.wait_for_function("() => /What is in order/.test(document.querySelector('#leaf').innerText)"); l = t.text('#leaf'); ok('Slack is connected' in l and 'template' not in l, 'what is in order: said as in order, and nothing else is there', l); t.done('what is wrong', FAILS)
+    t.pg.evaluate("window.__nextup.APP.leaf('setup-checks')"); t.pg.wait_for_function("() => /Already in order/.test(document.querySelector('#leaf').innerText)"); l = t.text('#leaf'); ok('Slack is connected' in l and 'template' not in l, 'already in order: said as in order, and nothing else is there', l); t.done('what is wrong', FAILS)
 
 @test
 def ready_job(p):

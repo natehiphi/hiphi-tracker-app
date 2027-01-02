@@ -68,9 +68,12 @@ export const dropList = listId => setOwn('lists2', (l = []) => l.filter(x => Str
 // ---------- read and not read ----------
 // The tracker keeps it in two places: what is addressed to somebody (inbox_reads, by its key), and up to when a bill's messages were read (bill_message_reads). They are always changed together.
 let builtFor = null;
+// An admin's answer to words somebody suggested: the real tracker writes to them (migration 204, decide_public_change), and the practice copy did not, so a reason for sending something back seemed lost (round 2).
+const answers = () => (S.publicChanges || []).filter(c => /^(approved|sent_back)$/.test(c.status) && c.kind === 'bill' && c.proposed_by === S.me?.id && c.decided_by && c.decided_by !== S.me.id).map(c => { const b = S.bills.find(x => x.id === c.target_id), n = String(b?.bill_number || '').replace(/^([A-Z]+)0*(\d)/, '$1 $2'), who = M.nameOfId(c.decided_by), yes = c.status === 'approved';
+  return b && { key: `n:${c.id}:${c.status}`, kind: 'testimony', direct: true, priority: b.priority, bill_id: b.id, bill_number: b.bill_number, title: `${yes ? 'Approved' : 'Sent back'}: ${n}`, body: yes ? `${who} said yes to your change` : `${who} sent back your change: ${c.note || 'no reason was given'}`, at: c.decided_at, tab: 'details', unread: true }; }).filter(Boolean);
 /** inbox() -> everything addressed to this person, newest first: S.inbox. The practice copy's is made for whoever the page is opened as, with what was read there before a reload */
 export const inbox = () => {
-  if (DEMO && S.buildDemoInbox && builtFor !== S.me?.id) { builtFor = S.me?.id; const l = two().inbox || {}; S.inbox = S.buildDemoInbox(); S.inbox.forEach(i => { if (i.key in l) i.unread = !l[i.key]; }); }
+  if (DEMO && S.buildDemoInbox && builtFor !== S.me?.id) { builtFor = S.me?.id; const l = two().inbox || {}; S.inbox = [...answers(), ...S.buildDemoInbox()].sort((a, b) => String(b.at).localeCompare(String(a.at))); S.inbox.forEach(i => { if (i.key in l) i.unread = !l[i.key]; }); }
   return S.inbox || [];
 };
 // A teammate's message that is not among them (older than the inbox goes back, or the inbox was not read yet) is known from the bill's own messages.

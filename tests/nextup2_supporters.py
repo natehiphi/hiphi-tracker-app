@@ -221,6 +221,13 @@ def a_file_out(p):
     with t.pg.expect_download() as d: t.do('supporters-file', None, '#leaf')
     f = d.value; x = open(f.path(), encoding='utf-8-sig', newline='').read(); ok(f.suggested_filename == 'hiphi-supporters.csv', 'the file’s name names nobody', f.suggested_filename); ok(x.count('\r\n') == n and '"Email"' in x.splitlines()[0] and 'ddress' not in x.splitlines()[0], 'one line for each, and no column for a street address', x[:300]); t.done('a file out')
 
+@test
+def no_answer(p):
+    """round 2: a request that is never answered is given up after 20 seconds, said, and asked again on a press"""
+    held = []; hang = lambda r: held.append(r); t = Page(p, live=people, at=''); t.c.route('**/rest/v1/people_overview*', hang); t.js("() => { location.hash = '#supporters'; }"); t.until("() => /Getting the list/.test(document.querySelector('#v-supporters').innerText)", why='the list on its way'); t.pg.clock.fast_forward(21000)
+    t.see('#v-supporters h1', 'The supporters did not load'); ok(held, 'no answer: it was asked for'); n = len(held); t.settled(); t.press('#v-supporters [data-do=supporters-load]'); t.until("() => /Getting the list/.test(document.querySelector('#v-supporters').innerText)", why='asking again'); ok(len(held) > n, 'no answer: Try again asks anew', [n, len(held)])
+    t.pg.clock.fast_forward(21000); t.see('#v-supporters h1', 'The supporters did not load'); t.c.unroute('**/rest/v1/people_overview*', hang); t.settled(); t.press('#v-supporters [data-do=supporters-load]'); t.see('.li-r'); ok(len(keys(t)) > 5, 'no answer: once there is one, the list is there', len(keys(t))); t.quiet('no answer'); [r.abort() for r in held]; t.b.close()
+
 if __name__ == '__main__':
     with sync_playwright() as p:
         for n, f in T.items():
