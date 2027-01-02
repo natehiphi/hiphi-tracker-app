@@ -393,9 +393,9 @@ def second_device(p):
     ok(gone and b.pressed('G2') and b.row('G2')['removed_at'] is None and b.num('G2').input_value() == 'theirs', 'second device: Undo works after the plan was read again', [gone, b.pressed('G2'), b.row('G2')])
     b.done('second device')
 
-NAV = "() => [...document.querySelectorAll('header>nav>a')].filter(a => a.getClientRects().length).map(a => a.textContent.trim())"
-MENU = "() => [...document.querySelectorAll('#leaf .p-line b')].map(a => a.textContent)"      # what stands under your name (R-451: More is gone)
-FIVE, BAR = ['Next Up', 'Big Picture', 'Week', 'Bills', 'People'], ['Next Up', 'Big Picture', 'Week', 'Bills', 'Find']
+NAV = "() => [...document.querySelectorAll('header>nav>:is(a,button)')].filter(a => a.getClientRects().length).map(a => a.textContent.trim())"
+MENU = "() => [...document.querySelectorAll('#leaf .p-line b')].map(a => a.textContent)"      # what stands under your name
+FIVE, BAR = ['Next Up', 'Big Picture', 'Week', 'Bills', 'People'], ['Next Up', 'Big Picture', 'Week', 'Bills', 'More']
 
 @test
 def who(p):
@@ -403,7 +403,7 @@ def who(p):
     for size in (WIDE, PHONE):
         for who in ('CC', 'NT'):
             pg = b.open(size, who, '#next-up'); tag = f'who {who} {size[0]}'; names = pg.evaluate(NAV)
-            want = FIVE + ['My Plan'] if b.wide else BAR
+            want = FIVE + ['My Plan', 'More'] if b.wide else BAR
             ok(names == want, f'{tag}: the menu has My Plan as its sixth word, the phone’s bar keeps its five', names); row = pg.evaluate("() => [...document.querySelectorAll(':is(#tops, .view:not([hidden])) .u-tops a')].map(a => a.textContent.trim())"); ok(row == ([] if b.wide else ['Next Up', 'My Plan']), f'{tag}: on a phone it stands beside Next Up', row)
             if not b.wide and who == 'CC':
                 b.press(':is(#tops, .view:not([hidden])) .u-tops a[href="#plan"]', 500); ok(pg.locator('#v-plan').is_visible(), f'{tag}: and opens there'); b.press('header>nav>[data-of=week]', 500); b.press(':is(#tops, .view:not([hidden])) .u-tops a[href="#ahead"]', 500)
@@ -411,7 +411,7 @@ def who(p):
             b.pg.keyboard.press('Escape'); b.press('#me', 600); items = pg.evaluate(MENU); ok(('Coordinators’ plans' in items) == (who == 'NT'), f'{tag}: only an admin has Coordinators’ plans under their name', items)
         for who in (None, 'KV', 'KR', 'JN'):
             pg = b.open(size, who, '#plan', wait=False); pg.wait_for_timeout(300); tag = f'who {who or "plain"} {size[0]}'
-            names = pg.evaluate(NAV); ok(names == (FIVE if b.wide else BAR), f'{tag}: the menu has its five places', names)
+            names = pg.evaluate(NAV); ok(names == (FIVE + ['More'] if b.wide else BAR), f'{tag}: the menu has its five places and More', names)
             ok(pg.locator('#v-next-up').is_visible() and not pg.locator('#v-plan').is_visible(), f'{tag}: #plan opens Next Up')
             b.press('#me', 600); items = pg.evaluate(MENU); ok([i for i in items if i not in ('Positions to publish', 'Add somebody you met', 'Started and sent', 'Setup')] == ['Messages', 'Alerts', 'Colors', 'Getting started', 'Help and keys'], f'{tag}: under the name, what is for them', items)
     b.done('who')

@@ -24,7 +24,8 @@ export const groups = () => [
 ].map(([name, list]) => ({ name, list: list.filter(Boolean) }));
 
 const LARGE = /^(legislators|committees)$/;      // these two come first and stand out
-const entry = (x, role = '') => { const t = x.href ? 'a' : 'button'; return `<${t} ${x.href ? `href="${esc(x.href)}"` : 'type="button"'}${role} class="mm-one${LARGE.test(x.key) ? ' mm-large' : ''}" data-more="${esc(x.key)}" ${does(...x.press)}><b>${esc(x.say)}${x.n ? `\u00a0<em>${x.n}<span class="sr"> waiting</span></em>` : ''}</b><span class="mm-what">${esc(x.what)}</span></${t}>`; };
+const named = x => x.n ? esc(x.say).replace(/\S+$/, w => `<span class="nb">${w} <em>${x.n}<span class="sr"> waiting</span></em></span>`) : esc(x.say);      // the number never stands on a line by itself
+const entry = (x, role = '') => { const t = x.href ? 'a' : 'button'; return `<${t} ${x.href ? `href="${esc(x.href)}"` : 'type="button"'}${role} class="mm-one${LARGE.test(x.key) ? ' mm-large' : ''}" data-more="${esc(x.key)}" ${does(...x.press)}><b>${named(x)}</b><span class="mm-what">${esc(x.what)}</span></${t}>`; };
 /** the groups on a page: the phone's More */
 export const asPage = () => groups().map(g => `<section class="mm-group"><h2>${esc(g.name)}</h2><ul>${g.list.map(x => `<li${LARGE.test(x.key) ? ' class="mm-wide"' : ''}>${entry(x)}</li>`).join('')}</ul></section>`).join('');
 
