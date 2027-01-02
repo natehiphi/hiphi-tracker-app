@@ -61,15 +61,16 @@ const key = 'moved:words';
 U.panel('moved', arg => {
   const [k, who = 'all', since = ''] = String(arg || 'all').split('|'), w = when({ since }), x = all(w.t, who), g = x.groups.find(y => y.key === k), sub = `${who === 'me' ? 'Your bills' : 'Everyone’s bills'}, since ${exact(w)}`, fail = x.state === 'fail' ? '<p class="u-note">Some of what the Capitol did could not be read just now.</p>' : x.state === 'wait' ? '<p class="u-note" role="status">Reading what the Capitol did.</p>' : '';
   if (k !== 'all') return g ? { title: g.list.length === 1 && g.key !== 'mine' ? `1 bill ${g.say(1)}` : /^\D*(hearings|things)/.test(g.say(2)) ? `${g.list.length} ${g.say(g.list.length)}` : `${g.list.length} bills ${g.say(g.list.length)}`.replace('bills sent', 'bills were sent'), sub, html: fail + rowsOf(g.list) } : { title: 'Nothing here any more', sub, html: fail };
-  const typed = K.drafts[key] || '';
-  return { title: 'All that moved', sub, html: `${fail}<label class="moved-find"><span class="u-label">Search in it</span><input type="search" autocomplete="off" data-moved value="${esc(typed)}" placeholder="A bill, a subject or a committee"></label><div class="moved-found">${found(x, typed)}</div>` };
+  // With one's own (More opens it so; Nate, 1 Jan 2027) the team's is one press further, and Back returns.
+  const typed = K.drafts[key] || '', team = who === 'all' ? 0 : all(w.t, 'all').list.length, none = who === 'me' && !C.every(M.state().year, 'me').length, see = team ? `<button type="button" class="picture-go moved-team" ${does('leaf', 'moved', two('all|all', since))}>See everyone’s ${team}${line('next', 24)}</button>` : '';
+  return { title: 'All that moved', sub: none ? '' : sub, html: none ? `<p>You lead or follow no bills yet.</p>${see}` : `${fail}${see}<label class="moved-find"><span class="u-label">Search in it</span><input type="search" autocomplete="off" data-moved="${esc(arg)}" value="${esc(typed)}" placeholder="A bill, a subject or a committee"></label><div class="moved-found">${found(x, typed)}</div>` };
 });
 function found(x, typed) {
   const words = plain(typed).split('-').filter(Boolean), l = x.groups.map(g => ({ ...g, list: g.list.filter(e => hits(e, words)) })).filter(g => g.list.length);
   return l.length ? l.map(g => `<h2>${esc(g.title)} <em>${g.list.length}</em></h2>${rowsOf(g.list)}`).join('') : `<p class="moved-none" role="status">${x.list.length ? `Nothing that moved has “${esc(typed.trim())}” in it.` : 'Nothing has moved since then.'}</p>`;
 }
-document.addEventListener('input', ev => { if (!ev.target.matches?.('[data-moved]')) return; K.drafts[key] = ev.target.value; const arg = ev.target.closest('#leaf') && last; if (!arg) return; const [, who, since] = arg.split('|'); ev.target.closest('.leaf-body').querySelector('.moved-found').innerHTML = found(all(when({ since }).t, who), ev.target.value); });
-let last = ''; const open = APP.leaf; APP.leaf = (id, arg) => { if (id === 'moved') { last = String(arg); K.drafts[key] = ''; } return open(id, arg); };
+document.addEventListener('input', ev => { if (!ev.target.matches?.('[data-moved]')) return; K.drafts[key] = ev.target.value; const [, who, since] = ev.target.dataset.moved.split('|'); ev.target.closest('.leaf-body').querySelector('.moved-found').innerHTML = found(all(when({ since }).t, who), ev.target.value); });
+const open = APP.leaf; APP.leaf = (id, arg) => { if (id === 'moved') K.drafts[key] = ''; return open(id, arg); };
 
 // Any day of the last sixty. A date typed by hand that is out of reach is brought back to the nearest one there is.
 U.panel('moved-day', () => ({ title: 'Since which day?', html: `<form class="u-form" data-movedday><div class="u-field"><label class="u-label" for="moved-date">Day</label><input id="moved-date" type="date" required min="${ymd(-C.FAR * 24)}" max="${ymd(M.now())}" value="${aDay(APP.at.q.since) ? esc(APP.at.q.since) : ymd(C.lastDay())}"><p class="u-note">Up to ${C.FAR} days back.</p></div><button type="submit" class="btn main u-send"><span>Show what moved</span>${line('next', 28)}</button></form>` }));

@@ -18,6 +18,7 @@ import './links.js';
 import './keys.js';
 import './count.js';
 import './ui.js';
+import './moremenu.js';
 import './filter.js';
 import './list.js';
 import './lines.js';
