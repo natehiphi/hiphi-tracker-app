@@ -125,7 +125,7 @@ def one_word_for_late(p):
 def bills_by_the_day_they_stop(p):
     """worse: the ones with a hearing stood without the day by which they must pass"""
     t = Copy(p); t.to('#bills?who=all&group=by', '.li-g h2'); g = [flat(x) for x in t.pg.locator(f'{V} .li-g h2').all_inner_texts()]; ok(any(x.startswith('Must have a hearing by') for x in g) and any(x.startswith('Have a hearing, must pass by') for x in g), 'two kinds of groups, each with its day', g); t.shot('gate')
-    n = t.js("() => document.querySelectorAll('main>.view:not([hidden]) .li-r').length"); ok(f'{n} bills' in t.text(), 'every bill stands in one of them, and in one only', [n, t.text()[:200]]); t.done('by day'); t = Copy(p, 'LN'); t.to('#bills?who=me', '.li-r'); s = t.text()
+    n = t.js("() => document.querySelectorAll('main>.view:not([hidden]) .li-r').length"); ok(f'{n} bills' in t.text(), 'every bill stands in one of them, and in one only', [n, t.text()[:200]]); t.done('by day'); t = Copy(p, 'NT'); t.to('#bills?who=me', '.li-r'); s = t.text()
     ok('on your issues that somebody else leads' in s, 'an issue’s owner is told of the ones others lead', s[-400:]); t.press(f'{V} .li-rest', 'on your issues'); t.till("() => /only=owned/.test(location.hash)"); ok('HB 2300' in t.text() and 'HB 2296' in t.text(), 'and sees them', t.text()[:600]); f = t.js("async () => JSON.stringify((await import(new URL('nextup2/facts.js', location.href).href)).facts('HB 428'))"); ok('Moving this year' in f and 'HB 2208' in f, 'the resting bill of the same name says which one moves now', f[:600]); t.done('owned')
 
 @test
@@ -151,7 +151,7 @@ def sorting(p):
 def asked_today(p):
     """worse: with the chair asked, the first page forgot the bill"""
     t = Copy(p, 'JM'); t.job('SB 11'); t.press(O + ' [data-do=finish]'); t.till("() => document.querySelector('#v-next-up .open[data-k=all]')"); t.calm(); s = t.text(O); ok('asked for SB 11 today, no answer yet' in s and 'stops Thu 19 March' in s, 'it says what is still open', s); t.press(O + ' [data-do=answer]'); t.pg.wait_for_selector('#leaf h1'); ok(True, 'and opens the answer'); t.done('asked')
-    t = Copy(p, 'LN'); s = t.text('#v-next-up .nx-side'); ok('Ask for 10 hearings 3 by this day: ' in s and 'SB 2211' in s, 'whoever runs the team sees which hearings come next', s); t.shot('manager'); t.done('manager')
+    t = Copy(p, 'NT'); s = t.text('#v-next-up .nx-side'); ok('Ask for 10 hearings 3 by this day: ' in s and 'SB 2211' in s, 'whoever runs the team sees which hearings come next', s); t.shot('manager'); t.done('manager')
 
 # --- more checks are put in above this line ---
 with sync_playwright() as p:

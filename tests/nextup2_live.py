@@ -373,7 +373,7 @@ def what_is_still_yours(p):
             if job: ok(soon in block and left in block and gone not in block if mins == 20 else not block, f'{tag}: the time left is counted down in one line, within two hours', [block, s[:600]])
             else: ok(left in block and soon in block and said in block and s.count('Accepted late until') == 1, f'{tag}: the time left is counted down, the passed one is said once', [block, s[:600]])
             if not job: ok(t.pg.locator('#v-next-up .nx-out [data-do=nx-nudge]').is_visible(), f'{tag}: Nudge stands for the one that can still go in', block)
-            else: t.pg.evaluate("window.__nextup.APP.go('next-up/all')"); t.pg.wait_for_timeout(700); t.press('#v-next-up-all [data-key="wy:wait"]', 500); hot = t.text('#v-next-up-all'); ok(gone in hot and soon in hot and 'Past the deadline, accepted until 8:00 AM tomorrow' in hot, f'{tag}: both stand under All with you, and which is late', hot[:500])
+            else: t.pg.evaluate("window.__nextup.APP.go('next-up/all')"); t.pg.wait_for_timeout(700); t.press('#v-next-up-all [data-key="wy:wait"]', 500); hot = t.text('#v-next-up-all'); ok(gone in hot and soon in hot and 'Late, still accepted until 8:00 AM tomorrow' in hot, f'{tag}: both stand under All with you, and which is late', hot[:500])
             t.done(tag)
     # a called-off hearing: finished and sent is not "started"
     def off(rec): b, d = mine_due('review', 3000)(rec); rec.data['hearings'][-1]['status'] = 'cancelled'; return b, d
