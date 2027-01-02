@@ -53,7 +53,7 @@ export const always = (page, who) => { const p = pageOf(page); return !nameOf(p)
 // The button goes with its press, so the keyboard goes on at the switch beside it.
 APP.verbs['whose-always'] = async (p, who) => { await choose(p, who); const e = document.activeElement; if (!e || e === document.body) document.querySelector('.view:not([hidden]) .li-who [aria-pressed=true], .view:not([hidden]) .li-who button')?.focus({ preventScroll: true }); };
 APP.verbs['whose-set'] = (p, who) => p === 'every' ? chooseAll(who) : choose(p, who);
-APP.saves('whose-always'); APP.saves('whose-set');
+APP.saves('whose-set');      // not the quiet button: on a phone it lies a finger's width under Everyone, which was pressed just before, and would be asked about twice
 
 const SWITCH = { picture: 'picture-who', ahead: 'aheadof' };      // the press of the page's own switch; a list's is li-who
 // For whoever leads and follows nothing the second way is to bills: those of the coalitions they help, or the ones they could follow. On Bills itself that is the first way already.

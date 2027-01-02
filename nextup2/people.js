@@ -79,7 +79,7 @@ const forget = () => { asked++; home = null; document.querySelectorAll('.people-
 const hits = LIST.per(() => new Map()), fits = v => hits().get(v) || hits().set(v, new Set(M.findLegs('', v).map(l => l.id))).get(v);
 const WHERE = () => M.ISLANDS.map(i => [i, i === 'Maui' ? 'Maui, Molokaʻi, Lānaʻi' : i]), comName = c => M.committee(c).name;
 const legTitle = (q, n) => {
-  const who = q.chamber === 'Senate' ? ['senator', 'senators'] : q.chamber === 'House' ? ['representative', 'representatives'] : ['legislator', 'legislators'], what = q.chairs ? ['chair', 'chairs'] : who, one = n === 1, bare = !Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k));
+  const who = q.chamber === 'Senate' ? ['senator', 'senators'] : q.chamber === 'House' ? ['representative', 'representatives'] : ['legislator', 'legislators'], what = q.chairs ? ['chair', 'chairs'] : who, one = n === 1, bare = !Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)); if (!n && bare && q.who === 'me') return 'Your legislators';      // the sentence under it says why there are none
   const that = q.hears ? `${one ? 'hears' : 'hear'} our bills this week` : q.who === 'me' ? `${one ? 'matters' : 'matter'} to your bills now` : q.talk === 'none' ? `nobody has talked with` : ''; return `${bare && q.who !== 'me' ? 'All ' : ''}${n || 'No'} ${what[one ? 0 : 1]}${that ? ` ${that}` : ''}`;
 };
 LIST.define('legislators', {
@@ -122,7 +122,7 @@ const coms = LIST.per(() => { const hs = M.hearings().filter(h => h.bills.some(n
 const count = x => [x.n ? `${x.n} of our bills` : '', x.k ? `${x.k} yours` : x.y ? `${x.y} you monitor` : ''].filter(Boolean).join(', ') || 'None', chairOf = x => M.legislator(x.c.chairId);
 LIST.define('committees', {
   noun: ['committee', 'committees'], key: x => x.code, called: x => x.c.full, rows: () => coms(), whose: { me: x => x.k > 0 }, order: 'bills',
-  title: (q, n) => `${q.who === 'me' || Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? '' : 'All '}${n || 'No'} ${q.chamber ? `${q.chamber} ` : ''}${n === 1 ? 'committee' : 'committees'}${q.who === 'me' ? ` ${n === 1 ? 'has' : 'have'} a bill of yours` : q.hears ? ` ${n === 1 ? 'hears' : 'hear'} our bills this week` : q.bills ? ` ${n === 1 ? 'has' : 'have'} a bill of ours` : ''}`,
+  title: (q, n) => !n && q.who === 'me' && !Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? 'Your committees' : `${q.who === 'me' || Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)) ? '' : 'All '}${n || 'No'} ${q.chamber ? `${q.chamber} ` : ''}${n === 1 ? 'committee' : 'committees'}${q.who === 'me' ? ` ${n === 1 ? 'has' : 'have'} a bill of yours` : q.hears ? ` ${n === 1 ? 'hears' : 'hear'} our bills this week` : q.bills ? ` ${n === 1 ? 'has' : 'have'} a bill of ours` : ''}`,
   cols: [
     { key: 'name', name: 'Committee', phone: 1, sort: x => x.c.full, cell: x => `<b>${esc(x.c.full)}</b>` },
     { key: 'next', name: 'Next hearing', width: 'clamp(150px,16.5vw,236px)', phone: 2, sort: x => x.h?.at, cell: (x, phone) => x.h ? `${phone ? 'Hearing ' : ''}${at(x.h.at)}` : phone ? '' : x.any ? 'None on yours' : 'None set' },

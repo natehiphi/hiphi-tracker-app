@@ -377,7 +377,7 @@ export function matters() {
   hearings().filter(h => dayOf(h.at) < 5).forEach(h => h.bills.filter(n => mineB.has(n)).forEach(n => h.by.forEach(c => add(cm(c).chairId, { kind: 'hear', bill: n, at: h.at, h }))));
   return [...g.values()].map(p => Object.assign(p, { why: p.why.sort((a, b) => a.at - b.at) })).sort((a, b) => a.why[0].at - b.why[0].at);
 }
-export const yours = id => { const l = legislator(id), m = theirBills(id).filter(b => isLead(b)), c = l.chairsAll.length ? m.filter(b => b.at.some(x => l.chairsAll.includes(x))) : []; return { chair: c.length, bills: (c.length ? c : m).map(b => b.number) }; };
+export const yours = id => { const l = legislator(id), m = theirBills(id).filter(yoursBill), c = l.chairsAll.length ? m.filter(b => b.at.some(x => l.chairsAll.includes(x))) : []; return { chair: c.length, bills: (c.length ? c : m).map(b => b.number) }; };
 export const introduced = id => S.bills.filter(b => b.from.includes(String(id)));
 export const roleOf = l => l.chairs ? `Chairs ${list(l.chairsAll.map(c => cm(c).full))}` : l.on.length === 1 ? `On ${cm(l.on[0]).full}` : l.on.length ? `On ${l.on.length} ${l.chamber} committees` : l.chamber;
 export const plain = s => String(s ?? '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036fʻ‘’'.]/g, '').replace(/\bvap(e|es|ing)\b|\becig(arette)?s?\b/g, 'e-cigarette').replace(/\b([hs]c?[br])\s*(\d+)/g, '$1$2').replace(/&/g, 'and').trim();
@@ -444,10 +444,10 @@ export function issue(sl) {
 
 // ---------- testimony: this year's letters by where each stands, and every letter there is to look back at ----------
 const STATE = { write: 'To write', position: 'To write', assign: 'To write', fix: 'Sent back', approve: 'Waiting for approval', second: 'Second approval', file: 'Ready to file', late: 'Ready to file', check: 'Did it go in?' };
-export const letters = scope => openJobs().filter(j => STATE[j.kind] && !j.forAsk && j.ids.length && (scope === 'all' || isLead(j.b) || has(j) || j.by === me())).map(j => ({ bill: j.bill, job: j, state: STATE[j.kind], who: j.kind === 'assign' ? 'Nobody yet' : who(j), h: hearingsOf(j.bill).find(h => h.rows.some(r => r.id === j.h?.id)) || null, by: due(j).t })).sort((a, b) => a.by - b.by);
+export const letters = scope => openJobs().filter(j => STATE[j.kind] && !j.forAsk && j.ids.length && (scope === 'all' || yoursBill(j.b) || has(j) || j.by === me())).map(j => ({ bill: j.bill, job: j, state: STATE[j.kind], who: j.kind === 'assign' ? 'Nobody yet' : who(j), h: hearingsOf(j.bill).find(h => h.rows.some(r => r.id === j.h?.id)) || null, by: due(j).t })).sort((a, b) => a.by - b.by);
 /** testimony that nobody writes yet: the bill has a hearing and no lead */
 export const unwritten = () => openJobs().filter(j => j.kind === 'assign' && !j.forAsk && j.ids.length).sort(first);
-export const filed = scope => S.bills.flatMap(b => b.past.filter(p => +p[1] === S.year && (scope === 'all' || isLead(b) || p[2] === me() || p.filer === me())).map(p => ({ bill: b.number, past: p, state: 'Filed', who: p.filer, today: p[4], at: p[5], t: p.t, to: cm(p[0]).full }))).sort((a, b) => b.t - a.t);
+export const filed = scope => S.bills.flatMap(b => b.past.filter(p => +p[1] === S.year && (scope === 'all' || yoursBill(b) || p[2] === me() || p.filer === me())).map(p => ({ bill: b.number, past: p, state: 'Filed', who: p.filer, today: p[4], at: p[5], t: p.t, to: cm(p[0]).full }))).sort((a, b) => b.t - a.t);
 const allLetters = () => S.bills.flatMap(b => b.past.map(p => ({ bill: b.number, year: p[1], num: b.num, who: p[2], codes: [p[0]], key: p.draft.id, issue: b.issue, past: p, t: p.t, at: p[5] }))).sort((a, b) => b.t - a.t);
 /** found by bill, issue, year, committee or writer. The words inside are in the Google Docs, so they are not searched. */
 export function pastLetters(q) {

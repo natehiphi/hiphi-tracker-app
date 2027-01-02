@@ -25,12 +25,15 @@ class Practice:
     def until(s, x, a=None, what=''):
         try: s.pg.wait_for_function(x, arg=a, timeout=15000); return True
         except Exception: ok(False, what or x, s.js("() => location.hash + ' ' + (document.querySelector('.view:not([hidden]) h1')?.textContent || '')")); return False
+    def press(s, sel):
+        """a press once the page takes presses again: after a save or an Undo it rests for a moment, so that a double press cannot do two things"""
+        s.until('() => !window.__nextup.APP.resting()', what='the page rests no longer'); s.pg.locator(sel).first.click()
     def go(s, v):
         s.js("h => { location.hash = h; }", '#' + v); s.until("([s, v]) => window.__nextup.APP.at.v === v && document.querySelector(s + ' .li-who') && !document.querySelector(s).hidden", [view(v.split('?')[0]), v.split('?')[0]], f'{v} opens')
     def on(s, v): return s.js("s => document.querySelector(s + ' .li-who [aria-pressed=true]')?.textContent.replace(/ ?\\d+$/, '') || document.querySelector(s + ' .li-who')?.textContent.trim() || ''", view(v))
     def quiet(s, v): return s.js("s => document.querySelector(s + ' .whose-always')?.textContent || ''", view(v))
-    def everyone(s, v): s.pg.locator(f"{view(v)} .li-who button[data-a=all]").click(); s.until("s => document.querySelector(s + ' .li-who button[data-a=all]')?.getAttribute('aria-pressed') === 'true'", view(v), f'{v}: everyone’s is shown')
-    def yours(s, v): s.pg.locator(f"{view(v)} .li-who button[data-a=me]").click(); s.until("s => document.querySelector(s + ' .li-who button[data-a=me]')?.getAttribute('aria-pressed') === 'true'", view(v), f'{v}: yours is shown')
+    def everyone(s, v): s.press(f"{view(v)} .li-who button[data-a=all]"); s.until("s => document.querySelector(s + ' .li-who button[data-a=all]')?.getAttribute('aria-pressed') === 'true'", view(v), f'{v}: everyone’s is shown')
+    def yours(s, v): s.press(f"{view(v)} .li-who button[data-a=me]"); s.until("s => document.querySelector(s + ' .li-who button[data-a=me]')?.getAttribute('aria-pressed') === 'true'", view(v), f'{v}: yours is shown')
     def own(s): return s.js("async () => (await import('/nextup2/data2.js')).own('own_views') ?? null")
     def opens(s): return s.js("async l => { const W = await import('/nextup2/whose.js'); return l.map(W.opensWith); }", list(ALL))
     def shot(s, name):
@@ -71,7 +74,7 @@ def whose_bills(p):
             fol = t.js("""async n => { const M = window.__nextup.M, { S } = await import('/staff6/data.js'), C = await import('/nextup2/count.js'), b = M.bill(n), was = C.ours('me').length; S.follows.add(b.id); M.refresh('own'); await new Promise(r => setTimeout(r, 50)); return [was, C.ours('me').length, M.yoursBill(M.bill(n)), M.state().year === b.year && C.ours().some(x => x.number === n)]; }""", n)
             ok(fol[2] and (fol[1] == fol[0] + 1 or not fol[3]), f'{who}: followed, it is theirs', fol)
         t.done(who)
-    t = Practice(p, 'KR', '#me/help'); ok('A bill is yours when you lead it or follow it, and only then' in ' '.join(t.js("() => document.querySelector('.view:not([hidden])').textContent").split()), 'Help says the same'); t.done('Help')
+    t = Practice(p, 'KR', '#me/help'); t.pg.get_by_text('What counts as yours').locator('visible=true').first.click(); t.until("() => /A bill is yours when/.test(document.querySelector('.view:not([hidden])').innerText + document.querySelector('#leaf').innerText)", what='Help: What counts as yours opens'); ok('A bill is yours when you lead it or follow it, and only then' in ' '.join(t.js("() => document.querySelector('.view:not([hidden])').innerText + document.querySelector('#leaf').innerText").split()), 'Help says the same'); t.done('Help')
 
 @test
 def one_visit(p):
@@ -94,24 +97,24 @@ def always(p):
     for who, w, h in (('KR', 1440, 900), ('JN', 390, 844)):
         t = Practice(p, who, '#bills', w, h)
         for v in ('bills', 'ahead', 'week', 'legislators'):
-            q = v.split('/')[-1]; tag = f'{who} {w}, {v}'; t.go(v); t.everyone(v); before = t.own(); t.pg.locator(f'{view(v)} .whose-always').click(); t.until("s => !document.querySelector(s + ' .whose-always')", view(v), f'{tag}: the button goes with its press')
+            q = v.split('/')[-1]; tag = f'{who} {w}, {v}'; t.go(v); t.everyone(v); before = t.own(); t.press(f'{view(v)} .whose-always'); t.until("s => !document.querySelector(s + ' .whose-always')", view(v), f'{tag}: the button goes with its press')
             ok((t.own() or {}).get('opens', {}).get(q) == 'all' and t.on(v) == 'Everyone', f'{tag}: kept, for this page', t.own()); ok(re.search(r'opens with everyone’s from now on', t.pg.inner_text('#undo')) is not None, f'{tag}: it says so, with an Undo', t.pg.inner_text('#undo'))
-            t.pg.locator('#undo [data-do=undo]').click(); t.until("async b => { const o = (await import('/nextup2/data2.js')).own('own_views') ?? null; return JSON.stringify(o?.opens || {}) === JSON.stringify(b?.opens || {}); }", before, f'{tag}: Undo takes it back')
-            t.go(v); t.until("s => document.querySelector(s + ' .whose-always')", view(v), f'{tag}: and the button is back'); t.pg.locator(f'{view(v)} .whose-always').click(); t.until("s => !document.querySelector(s + ' .whose-always')", view(v)); t.shot(f'always-{who}-{v}')
+            t.press('#undo [data-do=undo]'); t.until("async b => { const o = (await import('/nextup2/data2.js')).own('own_views') ?? null; return JSON.stringify(o?.opens || {}) === JSON.stringify(b?.opens || {}); }", before, f'{tag}: Undo takes it back')
+            t.go(v); t.until("s => document.querySelector(s + ' .whose-always')", view(v), f'{tag}: and the button is back'); t.press(f'{view(v)} .whose-always'); t.until("s => !document.querySelector(s + ' .whose-always')", view(v)); t.shot(f'always-{who}-{v}')
         t.pg.reload(); t.ready()
         for v in ('bills', 'ahead', 'week', 'legislators'): t.js("() => { location.hash = '#me'; }"); t.until("() => window.__nextup.APP.at.v === 'me'"); t.go(v); ok(t.on(v) == 'Everyone' and not t.quiet(v), f'{who} {w}, {v}: everyone’s after a reload, and nothing more is asked', [t.on(v), t.quiet(v)])
         t.go('committees'); ok(t.on('committees') == 'Yours', f'{who} {w}: a page that was not chosen still opens with yours', t.on('committees'))
-        t.go('bills'); t.yours('bills'); ok(t.quiet('bills') == 'Always open with yours', f'{who} {w}: looking at yours, the way back stands there', t.quiet('bills')); t.pg.locator('#v-bills .whose-always').click(); t.until("() => !document.querySelector('#v-bills .whose-always')"); ok('bills' not in t.own()['opens'], f'{who} {w}: as it was, and nothing is kept for it', t.own()); t.done(f'always {who}')
+        t.go('bills'); t.yours('bills'); ok(t.quiet('bills') == 'Always open with yours', f'{who} {w}: looking at yours, the way back stands there', t.quiet('bills')); t.press('#v-bills .whose-always'); t.until("() => !document.querySelector('#v-bills .whose-always')"); ok('bills' not in t.own()['opens'], f'{who} {w}: as it was, and nothing is kept for it', t.own()); t.done(f'always {who}')
 
 @test
 def my_views(p):
     """the panel: every page in one press, or one by one; the same as the button; Undo; found in the search"""
     for who, w, h in (('JS', 1440, 900), ('SY', 390, 844)):
         t = Practice(p, who, '#committees', w, h); kind = t.js("async () => !!(await import('/nextup2/list.js')).LIST.def('bills').offers('coalitions')"); usual = t.opens()
-        t.js("() => window.__nextup.APP.leaf('my-views')"); t.until("() => document.querySelector('#leaf .whose')"); t.shot(f'my-views-{who}'); marks = lambda: t.js("() => [...document.querySelectorAll('#leaf .whose li [aria-pressed=true]')].map(e => e.dataset.b)"); press = lambda a, b: t.pg.locator(f'#leaf .whose [data-do=whose-set][data-a="{a}"][data-b="{b}"]').click()
+        t.js("() => window.__nextup.APP.leaf('my-views')"); t.until("() => document.querySelector('#leaf .whose')"); t.shot(f'my-views-{who}'); marks = lambda: t.js("() => [...document.querySelectorAll('#leaf .whose li [aria-pressed=true]')].map(e => e.dataset.b)"); press = lambda a, b: t.press(f'#leaf .whose [data-do=whose-set][data-a="{a}"][data-b="{b}"]')
         ok(marks() == usual, f'{who}: each page stands on what it opens with', [marks(), usual]); three = t.js("() => [...document.querySelectorAll('#leaf .whose li')].filter(e => e.querySelectorAll('button').length === 3).length"); ok(three == (2 if kind else 0), f'{who}: coalitions are a choice on Big Picture and Bills, for who helps one', three)
         press('every', 'all'); t.until("() => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === 8", what=f'{who}: one press, all eight pages'); ok(t.opens() == ['all'] * 8 and t.js("() => !!document.activeElement.closest('#leaf .whose')"), f'{who}: kept, and the keyboard stays where it was', t.own())
-        t.pg.locator('#undo [data-do=undo], #leaf [data-do=undo]').first.click(); t.until("n => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === n", usual.count('all'), f'{who}: one Undo takes all of it back'); ok(t.opens() == usual, f'{who}: as it was', t.opens())
+        t.press('#undo [data-do=undo], #leaf [data-do=undo]'); t.until("n => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === n", usual.count('all'), f'{who}: one Undo takes all of it back'); ok(t.opens() == usual, f'{who}: as it was', t.opens())
         press('week', 'all'); t.until("() => document.querySelector('#leaf .whose [data-a=week][data-b=all]').getAttribute('aria-pressed') === 'true'"); ok(t.own()['opens'] == {'week': 'all'} and not t.js("() => document.querySelector('#leaf .whose .u-chip[aria-pressed=true]')"), f'{who}: one page alone; then neither of the two on top is pressed', t.own())
         t.pg.keyboard.press('Escape'); t.go('week'); ok(t.on('week') == 'Everyone', f'{who}: the page opens so at once', t.on('week')); t.js("() => window.__nextup.APP.leaf('my-views')"); t.until("() => document.querySelector('#leaf .whose')"); press('every', 'me'); t.until("n => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === n", usual.count('all')); ok(t.opens() == usual, f'{who}: Your bills, for every page', t.opens()); t.done(f'my views {who}')
     t = Practice(p, 'KR'); l = t.js("async () => (await import('/nextup2/find.js')).find('my views').flatMap(x => x.rows || x.items || [x]).map(x => x.id || x.title)") if t.js("async () => typeof (await import('/nextup2/find.js')).find === 'function'") else None
@@ -126,14 +129,15 @@ def saved(p):
     def settle(x, a=None):
         try: pg.wait_for_function(x, arg=a, timeout=20000)
         except Exception: ok(False, f'waited for {x[:80]}', t.said())
-    settle("() => document.querySelector('#v-bills .li-who [data-a=all]')"); pg.locator('#v-bills .li-who [data-a=all]').click(); settle("() => document.querySelector('#v-bills .whose-always')"); ok(not writes(), 'looking writes nothing', writes())
-    pg.locator('#v-bills .whose-always').click(); settle("() => !document.querySelector('#v-bills .whose-always') && !document.querySelector('#undo').hidden"); w = writes(); ok(len(w) == 1 and w[0]['body']['prefs'] == {**WAS, 'own_views': {**WAS['own_views'], 'opens': {'bills': 'all'}}} and list(w[0]['body']) == ['prefs'], 'one write: own_views.opens, and everything else as it was', w)
-    ok(w and w[0]['body']['prefs']['views'] == VIEWS, 'the lists saved in the other app are untouched'); pg.locator('#undo [data-do=undo]').click(); settle("() => document.querySelector('#v-bills .whose-always')"); w = writes(); ok(len(w) == 2 and w[1]['body']['prefs'] == WAS and t.rec.me['prefs'] == WAS, 'Undo writes back exactly what was there', w[1:])
-    pg.evaluate("() => window.__nextup.APP.leaf('my-views')"); settle("() => document.querySelector('#leaf .whose')"); pg.locator('#leaf .whose [data-a=every][data-b=all]').click(); settle("() => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === 8"); w = writes()
+    click = lambda sel: (settle('() => !window.__nextup.APP.resting()'), pg.locator(sel).first.click())
+    settle("() => document.querySelector('#v-bills .li-who [data-a=all]')"); click('#v-bills .li-who [data-a=all]'); settle("() => document.querySelector('#v-bills .whose-always')"); ok(not writes(), 'looking writes nothing', writes())
+    click('#v-bills .whose-always'); settle("() => !document.querySelector('#v-bills .whose-always') && !document.querySelector('#undo').hidden"); w = writes(); ok(len(w) == 1 and w[0]['body']['prefs'] == {**WAS, 'own_views': {**WAS['own_views'], 'opens': {'bills': 'all'}}} and list(w[0]['body']) == ['prefs'], 'one write: own_views.opens, and everything else as it was', w)
+    ok(w and w[0]['body']['prefs']['views'] == VIEWS, 'the lists saved in the other app are untouched'); click('#undo [data-do=undo]'); settle("() => document.querySelector('#v-bills .whose-always')"); w = writes(); ok(len(w) == 2 and w[1]['body']['prefs'] == WAS and t.rec.me['prefs'] == WAS, 'Undo writes back exactly what was there', w[1:])
+    pg.evaluate("() => window.__nextup.APP.leaf('my-views')"); settle("() => document.querySelector('#leaf .whose')"); click('#leaf .whose [data-a=every][data-b=all]'); settle("() => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === 8"); w = writes()
     ok(len(w) == 3 and w[2]['body']['prefs'] == {**WAS, 'own_views': {**WAS['own_views'], 'opens': {x: 'all' for x in ALL}}}, 'every page in one write', w[2:]); pg.reload(); settle("() => document.documentElement.dataset.ready === '1'"); pg.evaluate("() => { location.hash = '#committees'; }"); settle("() => document.querySelector('#v-committees .li-who [data-a=all]')?.getAttribute('aria-pressed') === 'true'"); ok(len(writes()) == 3, 'after a reload the page opens as chosen, and that writes nothing', len(writes())); t.done('saved')
     # refused: said, and nothing is different
     t = Page(p, march=True, setup=setup, at='#bills'); pg = t.pg; settle("() => document.querySelector('#v-bills .li-who [data-a=all]')"); pg.locator('#v-bills .li-who [data-a=all]').click(); settle("() => document.querySelector('#v-bills .whose-always')"); pg.route('**/rest/v1/advocates*', lambda r: r.fulfill(status=500, headers=fake_supa.CORS, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'PATCH' else r.fallback())
-    pg.locator('#v-bills .whose-always').click(); settle("() => !document.querySelector('#undo').hidden"); pg.wait_for_function("async () => !((await import('/nextup2/data2.js')).own('own_views')?.opens)", timeout=15000); ok('opens with' not in t.said() and pg.locator('#v-bills .whose-always').count() == 1, 'a save that fails is said, and the button is still there', t.said()); t.done('refused', allow=('500', 'Failed to load'))
+    click('#v-bills .whose-always'); settle("() => !document.querySelector('#undo').hidden"); pg.wait_for_function("async () => !((await import('/nextup2/data2.js')).own('own_views')?.opens)", timeout=15000); ok('opens with' not in t.said() and pg.locator('#v-bills .whose-always').count() == 1, 'a save that fails is said, and the button is still there', t.said()); t.done('refused', allow=('500', 'Failed to load', 'no answer'))
 
 @test
 def first_page(p):

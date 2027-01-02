@@ -26,13 +26,13 @@ def at(pg, h): pg.evaluate('h => { location.hash = h; }', h); pg.wait_for_timeou
 # every row drawn: the list adds more as one scrolls
 def unfold(pg):
     for _ in range(12): pg.evaluate("() => { const e = document.querySelector('#v-bills .li-main'); if (e) e.scrollTop = e.scrollHeight; }"); pg.wait_for_timeout(50)
-# from the data itself: who leads, who follows, and the work that is truly the person's own on somebody else's bill
-DATA = """() => { const M = window.__nextup.M, y = M.state().year, B = M.bills().filter(b => b.year === y), me = M.me(), open = M.state().jobs.filter(j => !j.done);
-  const lead = b => b.leads.includes(me), fol = b => b.followers.includes(me), own = b => open.some(j => j.bill === b.number && (M.has(j) || j.by === me));
+# from the data itself: who leads and who follows. Work of one's own on somebody else's bill does not make the bill one's own (R-451)
+DATA = """() => { const M = window.__nextup.M, y = M.state().year, B = M.bills().filter(b => b.year === y), me = M.me();
+  const lead = b => b.leads.includes(me), fol = b => b.followers.includes(me);
   const n = l => l.map(b => b.number), alive = b => b.stage !== 'stopped' && b.stage !== 'law';
-  return { me, theirs: n(B.filter(b => lead(b) || fol(b) || own(b))), must: n(B.filter(b => (lead(b) || fol(b)) && b.stage !== 'law' && !(b.stage === 'stopped' && b.issues.length && b.issues.every(i => !M.billsOn(i.name).some(alive))))),      // an issue with nothing alive is one line: its page lists them
+  return { me, theirs: n(B.filter(b => lead(b) || fol(b))), must: n(B.filter(b => (lead(b) || fol(b)) && b.stage !== 'law' && !(b.stage === 'stopped' && b.issues.length && b.issues.every(i => !M.billsOn(i.name).some(alive))))),      // an issue with nothing alive is one line: its page lists them
     monitor: B.filter(b => b.position === 'm' && alive(b) && lead(b)).length, teamMonitor: B.filter(b => b.position === 'm' && alive(b)).length,
-    stopped: B.filter(b => b.stage === 'stopped' && (lead(b) || fol(b) || own(b))).length, teamStopped: B.filter(b => b.stage === 'stopped').length,
+    stopped: B.filter(b => b.stage === 'stopped' && (lead(b) || fol(b))).length, teamStopped: B.filter(b => b.stage === 'stopped').length,
     ownedIssues: M.issueNames().filter(x => M.issueRow(x).owner_id === M.meId()),
     issues: [...new Set(B.filter(b => lead(b) || fol(b)).flatMap(b => b.issues.map(i => i.name)))] }; }"""
 def foot(pg, k):
@@ -42,7 +42,7 @@ def whose(p):
     b = p.chromium.launch()
     for who in PEOPLE:
         pg, errs = practice(b, who); d = pg.evaluate(DATA)
-        own = pg.evaluate("async () => (await import('./nextup2/count.js')).ours('me').length"); ok(pg.evaluate(WHOSE) == ('Yours' if own else 'Your coalitions' if who == 'SY' else 'Everyone'), f'{who}: Bills opens on Yours; for somebody who has none on their coalitions’, or on everyone’s', [own, pg.evaluate(WHOSE)]); at(pg, '#bills?who=me'); seen = set(pg.evaluate(ROWS)); ok(seen <= set(d['theirs']), f'{who}: Yours holds only their bills', sorted(seen - set(d['theirs']))[:8])
+        own = pg.evaluate("async () => (await import('./nextup2/count.js')).ours('me').length"); ok(pg.evaluate(WHOSE) == ('Your coalitions' if who == 'SY' and not own else 'Yours'), f'{who}: Bills opens on Yours, also for somebody who has none; on their coalitions’ for who helps one', [own, pg.evaluate(WHOSE)]); at(pg, '#bills?who=me'); seen = set(pg.evaluate(ROWS)); ok(seen <= set(d['theirs']), f'{who}: Yours holds only their bills', sorted(seen - set(d['theirs']))[:8])
         ok(foot(pg, 'watch') == d['monitor'], f'{who}: the count of monitored bills at the foot is theirs', [foot(pg, 'watch'), d['monitor']]); ok(foot(pg, 'stopped') == d['stopped'], f'{who}: and the count of stopped ones, or law', [foot(pg, 'stopped'), d['stopped']])
         at(pg, '#bills?who=me&group=issue&also=watch,stopped'); unfold(pg); seen = set(pg.evaluate(ROWS)); names = set(pg.evaluate(HEADS)) - {'No issue yet'}
         ok(seen <= set(d['theirs']), f'{who}: by issue, with what we monitor and what stopped, still only theirs', sorted(seen - set(d['theirs']))[:8]); ok(set(d['must']) <= seen, f'{who}: and all of them', sorted(set(d['must']) - seen)[:8])
@@ -159,9 +159,8 @@ def followed(p):
     def none(rec): rec.data['bill_assignments'][:] = [a for a in rec.data['bill_assignments'] if a['advocate_id'] != rec.me['id']]; rec.data['testimony_drafts'][:] = []; rec.data['issues'][:] = [{**i, 'owner_id': None} for i in rec.data['issues']]; rec.me.update(is_admin=False, can_approve=False, is_reviewer=False)
     for w, h in ((1440, 900), (390, 844)):
         b, pg, rec, _, errs = live(p, datetime.datetime(2026, 3, 16, 19, 0), none, w, h)
-        t = pg.inner_text('#v-bills'); ok(pg.evaluate(WHOSE) == 'Everyone' and pg.locator('#v-bills .li-r').count() > 20, f'{w} no bills: Bills opens on everyone’s', [pg.evaluate(WHOSE), t[:200]])
-        press(pg, '#v-bills .li-who button:has-text("Yours")'); t = pg.inner_text('#v-bills'); ok('No bill of yours' in t and 'See everyone' in t and pg.evaluate(WHOSE) == 'Yours', f'{w} no bills: Yours says so', [pg.evaluate(WHOSE), t[:200]])
-        at(pg, '#bills?who=me&group=issue'); t = pg.inner_text('#v-bills'); ok('No bill of yours' in t, f'{w} no bills: by issue says so', t[:200])
+        t = pg.inner_text('#v-bills'); ok('You lead or follow no bills yet' in t and not pg.locator('#v-bills .li-r').count() and 'See everyone' in t and pg.evaluate(WHOSE) == 'Yours', f'{w} no bills: Bills opens on Yours and says so, never on everyone’s by itself', [pg.evaluate(WHOSE), t[:200]])
+        at(pg, '#bills?who=me&group=issue'); t = pg.inner_text('#v-bills'); ok('You lead or follow no bills yet' in t, f'{w} no bills: by issue says so', t[:200])
         press(pg, '#v-bills .li-none button'); ok(pg.evaluate(WHOSE) == 'Everyone' and pg.locator('#v-bills .li-r').count() > 20, f'{w} no bills: the button shows everyone’s', pg.evaluate('location.hash'))
         ok(not errs, f'{w} no bills: no script error', errs[:3]); b.close()
 

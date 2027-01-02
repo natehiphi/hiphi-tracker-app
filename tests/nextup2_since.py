@@ -66,7 +66,7 @@ with sync_playwright() as p:
     # a hearing you only go to, on a bill that is not yours: called off, or moved to a new row that does not carry your "I'm going", it is still told you (R-440)
     for how in ('Hearing called off', 'Hearing moved'):
         pg = page(br, 'SY', (390, 844), errs)
-        hid = pg.evaluate("(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>M.dayOf(h.at) < 2 && !M.goingTo(h).includes(M.meId()) && h.bills.every(n=>M.bill(n) && !M.yoursBill(M.bill(n)))); window.__nextup.APP.leaf('hearing', h.id); return h.id})()")
+        hid = pg.evaluate("(()=>{const M=window.__nextup.M, h=M.hearings().find(h=>M.dayOf(h.at) < 2 && !M.goingTo(h).includes(M.meId()) && h.bills.every(n=>M.bill(n) && !M.touches(M.bill(n)))); window.__nextup.APP.leaf('hearing', h.id); return h.id})()")
         pg.wait_for_timeout(600); pg.locator('#v-hearing [data-do=heardgoing]').click(); pg.wait_for_timeout(900)
         # (the hearing's own full page is in the practice copy only: the confirmation stays on its own hearing's, not on another's)
         if how == 'Hearing called off':
@@ -84,7 +84,7 @@ with sync_playwright() as p:
     # one bill taken off a hearing that still takes place: whoever leads it hears that, and somebody who only goes to the hearing is told nothing (R-440)
     for who, want in (('SY', []), ('KV', ['Taken off a hearing'])):
         pg = page(br, who, (390, 844), errs)
-        hid = pg.evaluate("""(()=>{const M=window.__nextup.M, yours=n=>M.yoursBill(M.bill(n)), fit=h=>h.bills.length > 1 && h.bills.every(n=>M.bill(n)) && !M.goingTo(h).includes(M.meId());
+        hid = pg.evaluate("""(()=>{const M=window.__nextup.M, yours=n=>M.touches(M.bill(n)), fit=h=>h.bills.length > 1 && h.bills.every(n=>M.bill(n)) && !M.goingTo(h).includes(M.meId());
           const h = M.hearings().find(h=>fit(h) && (M.meId() === M.idOf('Kevin') ? yours(h.bills[0]) : !h.bills.some(yours))); return h ? h.id : null})()""")
         ok(hid, f'{who}: a practice hearing with two bills to try it on')
         if hid:
