@@ -36,6 +36,7 @@ def doors(pg, tag):
     l = pg.evaluate(DOORS); ok(len(l) > 3, f'{tag}: there are numbers to press', l); bad = []
     for i, d in enumerate(l):
         e = pg.locator(f'{V} :is(.picture-door, .picture-g, .picture-more, .moved-row)', has_text=re.compile(r'\d')).nth(i)
+        if (d['h'] or '').startswith('#ahead'): continue      # a date, and it opens a page: nextup2_tried.py presses it
         if d['h']: n = pg.evaluate("async h => (await import('/nextup2/list.js')).LIST.rows(h.slice(1).split('?')[0], Object.fromEntries(new URLSearchParams(h.split('?')[1]))).length", d['h'])
         elif e.get_attribute('data-do') == 'page': continue      # one bill, named: it opens its page
         else: e.click(); leaf(pg); n = pg.locator('#leaf .leaf-body li[data-n]').count(); shut(pg)
