@@ -91,14 +91,14 @@ LIST.define('legislators', {
   ],
   groupings: [['', 'What must happen first'], ['island', 'Island'], ['chamber', 'Chamber']],
   groups: q => q.group === 'island' ? WHERE().map(([k, name]) => ({ key: k, name, test: l => l.island === k })) : q.group !== 'chamber' && q.who === 'me' ? [{ key: 'hear', name: 'They hear a bill of yours', test: l => !nowOf(l).ask }, { key: 'ask', name: 'Yours to ask', test: () => true }] : q.words || q.hears ? [] : ['Senate', 'House'].map(c => ({ key: c, name: c, test: l => l.chamber === c })),
-  chips: [{ say: 'Hear our bills this week', q: { hears: 'week' } }, { say: 'Chairs', q: { chairs: '1' } }, { say: 'No talk yet', q: { talk: 'none' } }],
+  chips: [{ say: q => q.who === 'me' ? 'Hear your bills this week' : 'Hear our bills this week', q: { hears: 'week' } }, { say: 'Chairs', q: { chairs: '1' } }, { say: 'No talk yet', q: { talk: 'none' } }],
   filters: [
     { key: 'words', name: 'Words', words: true, test: (l, v) => fits(v).has(l.id) },
     { key: 'chamber', name: 'Chamber', options: () => [['Senate', 'Senate'], ['House', 'House']], test: (l, v) => l.chamber === v },
     { key: 'island', name: 'Island', many: true, options: WHERE, test: (l, v) => l.island === v },
     { key: 'on', name: 'Committee', many: true, words: v => comName(v) || v, options: () => M.committees().filter(c => c.members.length).map(c => [c.code, `${c.name}, ${c.chamber}`]).sort((a, b) => a[1].localeCompare(b[1])), test: (l, v) => l.on.includes(v) },
     { key: 'chairs', name: 'Chairs', none: 'Everybody', options: () => [['1', 'Chairs a committee'], ['ours', 'Chairs one that has a bill of ours']], test: (l, v) => v === 'ours' ? l.chairsAll.some(c => M.working().some(b => b.stage === 'second' && b.at.includes(c))) : l.chairsAll.length > 0 },
-    { key: 'hears', name: 'Hears our bills', options: () => [['week', 'Within seven days']], test: l => week().has(l.id) },
+    { key: 'hears', name: 'Hears our bills', options: () => [['week', 'Within seven days']], test: (l, v, q) => q?.who === 'me' ? [...(week().get(l.id)?.bills || [])].some(n => M.yoursBill(M.bill(n))) : week().has(l.id) },
     // What could not be loaded is not called "none".
     { key: 'talk', name: 'Last talk', options: () => [['month', 'In the last 30 days'], ['old', 'Longer ago'], ['none', 'None yet']], test: (l, v) => { const x = last().of(l.id); return v === 'none' ? !x && last().state === 'ok' : !!x && (M.now() - x.at < 30 * 24) === (v === 'month'); } },
     { key: 'party', name: 'Party', rare: true, options: () => [...new Set(M.legs().map(l => raw().get(l.id)?.party).filter(Boolean))].sort().map(p => [p, PARTY[p] || p]), test: (l, v) => raw().get(l.id)?.party === v },

@@ -50,7 +50,7 @@ export function put(box, parts) {
 }
 const chev = '<i class="fi-chev"></i>', plain = s => String(s).normalize('NFD').replace(/[\u0300-\u036fʻ’‘']/g, '').toLowerCase();
 function choices(id, d, f, q) {
-  const on = valuesOf(f, q), left = LIST.base(d).filter(test(d, q, f.key)), n = v => { let c = 0; for (const r of left) if (f.test(r, v, q)) c++; return c; };
+  const on = valuesOf(f, q), left = LIST.base(d).filter(test(d, q, f.key)), n = v => { let c = 0; if (f.apart) { const t = test(d, { ...q, [f.key]: v }); for (const r of LIST.base(d)) if (t(r)) c++; return c; } for (const r of left) if (f.test(r, v, q)) c++; return c; };      // apart: choosing it also lets rows in that another rule hides, so its number is that of the list it opens
   let l = f.options().filter(o => !o[2] || on.includes(o[0])).map(([v, w]) => ({ v, w, n: n(v), on: on.includes(v) })).filter(o => o.n || o.on); const many = l.length > FEW; if (many) l = l.map((o, i) => ({ ...o, i })).sort((a, b) => b.on - a.on || (b.v === f.top) - (a.v === f.top) || b.n - a.n || a.i - b.i);
   const key = `${id}:${f.key}`, t = plain(typed.get(key) || ''), found = t ? l.filter(o => plain(o.w).includes(t)) : l, shown = whole.has(key) || t || found.length <= FEW + 1 ? found : found.slice(0, FEW);
   const row = o => `<button type="button" class="fi-one" ${does('fi-set', f.key, o.v)} aria-pressed="${o.on}"><span>${esc(o.w)}</span><em>${f.add ? '+' : ''}${o.n}</em></button>`;

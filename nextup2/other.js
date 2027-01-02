@@ -19,7 +19,7 @@ const soonest = b => { const h = M.hearingsOf(b.number)[0]; return h ? h.at : 1e
 const inOrder = l => l.slice().sort((a, b) => soonest(a) - soonest(b) || a.number.localeCompare(b.number, 'en', { numeric: true }));
 const since = t => M.dayOf(t) >= -1 ? M.day(t) : `on ${M.date(t)}`;
 const atDay = t => M.dayOf(t) <= 1 ? M.day(t).replace(/^t/, 'T') : M.date(t);
-const row = (id, bill, ...more) => ({ id, head: bill, more });
+const row = (id, bill, ...more) => ({ id, head: bill, more }), till = (r, last, asked) => r && Object.assign(r, { last, asked });      // last: the day it is for. asked: the job that “I asked them” marks as done
 
 // ---------- the groups ----------
 function chairs(led) {
@@ -30,9 +30,9 @@ function chairs(led) {
     if (!to.length) return null;                                                          // no chair named yet: nobody to ask
     const who = esc(M.list(to.map(l => l.name))), what = x.vote ? 'vote' : 'hearing';
     // Once it is on the to-do list it is not here too.
-    if (x.done === 'asked') return j && !j.soon || !b.ask || !M.askIsMine(b) ? null : row(n, K.named(n), `${esc(b.ask.by === M.me() ? 'You' : b.ask.by)} asked for a ${what} ${esc(since(b.ask.at))}. No answer yet.${b.gate && M.dayOf(b.gate.t) === 0 ? ` Without a ${what} it stops today.` : ''}`);
+    if (x.done === 'asked') return j && !j.soon || !b.ask || !M.askIsMine(b) ? null : till(row(n, K.named(n), `${esc(b.ask.by === M.me() ? 'You' : b.ask.by)} asked for a ${what} ${esc(since(b.ask.at))}. No answer yet.${b.gate && M.dayOf(b.gate.t) === 0 ? ` Without a ${what} it stops today.` : ''}`), b.gate?.t);
     if (x.done || !j || !j.soon || !M.has(j)) return null;
-    const r = M.reach(j); return r.email.length || r.phone.length ? row(n, K.named(n), `Ask ${who} for a ${what} by ${esc(M.date(x.by))}`) : null;
+    const r = M.reach(j); return r.email.length || r.phone.length ? till(row(n, K.named(n), `Ask ${who} for a ${what} by ${esc(M.date(x.by))}`), x.by, j.id) : null;
   }).filter(Boolean);
 }
 // A chair said no, and the team has not been told. The rules may say which; until they do, the job the tracker makes for it does.
@@ -46,7 +46,7 @@ const sittings = mine => M.hearings().filter(h => h.at - M.now() <= WEEK).map(h 
 function going(mine) {
   // Somebody away does not count as going (away.js): the line comes back to the lead.
   return M.goUnread() ? [] : sittings(mine).filter(x => M.goingTo(x.h).every(id => goneSay(id, x.h.at))).map(({ h, bills }) => {
-    return Object.assign(row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going'), { today: M.dayOf(h.at) === 0 });
+    return Object.assign(row(h.id, `${esc(atDay(h.at))}, ${esc(M.time(h.at))}, ${esc(M.roomSay(h))}`, bills.map(n => K.named(n)).join('<br>'), 'Nobody has said they are going'), { today: M.dayOf(h.at) === 0, last: h.at });
   });
 }
 function members(mine) {
@@ -55,7 +55,7 @@ function members(mine) {
     const d = M.deciders(n); if (!d) return;
     d.groups.filter(g => h.by.includes(g.code)).forEach(g => {
       const key = `${n}|${g.code}`, sit = g.members.filter(m => M.legislator(m.id)), none = sit.filter(m => !m.stance || !m.stance.v); if (seen.has(key) || !none.length) return; seen.add(key);
-      out.push(row(key, K.named(n), `Not written down for ${none.length} of ${sit.length} members of ${esc(M.committee(g.code).full)}`));
+      out.push(till(row(key, K.named(n), `Not written down for ${none.length} of ${sit.length} members of ${esc(M.committee(g.code).full)}`), h.at));
     });
   }));
   return out;
@@ -92,7 +92,7 @@ export function groups() {
 }
 
 // ---------- the panel ----------
-const away = (g, r) => { const k = keyOf(g.key, r), id = `ot:${k}`; return U.menu(id, 'Put away', () => [{ say: 'Done', now: '', press: ['sugg', k, 'done'] }, { say: 'Not this one', now: '', press: ['sugg', k, 'never'] }, { say: 'In two weeks', now: '', press: ['sugg', k, 'later'] }], { small: true }); };
+const away = (g, r) => { const k = keyOf(g.key, r), id = `ot:${k}`, d = r.last > 0 && r.last < Infinity ? M.dayOf(r.last) : 99; return U.menu(id, 'Put away', () => [r.asked ? { say: 'I asked them', now: '', press: ['finish', r.asked] } : { say: 'Done', now: '', press: ['sugg', k, 'done'] }, { say: 'Not this one', now: '', press: ['sugg', k, 'never'] }, d > 14 ? { say: 'In two weeks', now: '', press: ['sugg', k, 'later'] } : d > 7 && { say: 'In one week', now: '', press: ['sugg', k, 'week'] }].filter(Boolean), { small: true }); };      // never put off past its own last day (round 2)
 const line1 = (g, r) => { const said = `<span class="ot-what"><b>${r.head}</b>${r.more.map(x => `<span>${x}</span>`).join('')}</span>`; return `<li class="ot-li">${r.href ? `<a class="p-one-said ot-row" href="${esc(r.href)}" target="_blank" rel="noopener">${said}${line('out', 24)}<span class="sr">, opens your email</span></a>` : `<button type="button" class="p-one-said ot-row" ${does('other-open', g.key, r.id)}>${said}${line('next', 24)}</button>`}${away(g, r)}</li>`; };
 const group = g => { const key = 'other:' + g.key, all = K.open.has(key); return `<section class="ot-group" data-group="${g.key}"><h2 class="p-h">${g.title}</h2><ul class="p-said-list">${(all ? g.rows : g.rows.slice(0, SHOWN)).map(r => line1(g, r)).join('')}</ul>${g.rows.length > SHOWN ? `<button type="button" class="p-quiet" data-key="${key}" aria-expanded="${all}" ${does('unfold', key)}>${all ? 'Show fewer' : `Show all ${g.rows.length}`}</button>` : ''}</section>`; };
 K.place('other', () => { const l = groups(); return { title: 'Other possible action items', sub: l.some(g => g.rows.some(r => r.today)) ? 'Nobody is going yet to a hearing today that has a bill of yours. The rest can wait.' : 'None of these has to be done today.', tone: 'none', after: K.fit(['t5b', 't5', 't4'], 2), html: l.length ? l.map(group).join('') : '<p class="p-none ot-none">Nothing else right now.</p>' }; });

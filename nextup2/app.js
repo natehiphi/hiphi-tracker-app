@@ -91,7 +91,9 @@ const arrive = first => { const s = $('main>.view:not([hidden])'); if (!calm.mat
 APP.to = hash => { const u = under(hash); if (u) return APP.leaf(u.id); const x = read(hash); if (same1(x, at)) { APP.close(true); return; } enter(x); };
 /** set({ line, q }): the same page with another line or other filters: no step, the scroll and the focus stay. q takes the place of the whole of what stood there; what is empty in it goes */
 let drawing = false;
-APP.set = ({ line, q } = {}) => {
+/** step: what opens beside a list is one step for Back, however many rows are opened there after it; closing it takes the step back (round 2: Back left the list) */
+APP.set = ({ line, q, step } = {}) => {
+  const beside = history.state?.beside && history.state.n === here; if (step === false && beside) return history.back(); if (step && !beside && !inLeaf()) { keep(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history.pushState({ n: here, beside: true }, '', location.hash); } catch (e) { /* fine without */ } }
   at = { ...at, line: line === undefined ? at.line : line || null, q: q === undefined ? at.q : L.clean(q) }; try { history.replaceState(history.state, '', write(at)); } catch (e) { /* fine without */ }
   if (!drawing) { APP.draw(); outside(); }      // from within a page's own drawing only the address changes
 };
@@ -256,11 +258,11 @@ APP.makeRoom = seen => {
   const was = seen ? standing() : null; page.scrollBy({ top: by, behavior: 'instant' }); if (was) shifted = [...recent(), { at: performance.now(), was, now: standing(), own: true }];
 };
 const line = (say, o) => {
-  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.remove('small'); el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>${o.close ? `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>` : ''}` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
+  const el = $('#undo'); clearTimeout(undoTimer); requestAnimationFrame(() => APP.makeRoom(true)); el.hidden = false; el.classList.remove('small'); el.classList.toggle('bad', !!o.bad); strip(!!o.stay); el.innerHTML = `${o.bad ? '' : KIT.tick(24)}<b>${KIT.esc(say)}</b>${o.tell ? `<button type="button" data-do="tellmate" data-a="${KIT.esc(o.tell.id)}" data-b="${KIT.esc(o.tell.who)}">Tell ${KIT.esc(o.tell.who)}</button>` : ''}${o.go ? `<button type="button" ${KIT.does(...o.go.slice(1))}>${KIT.esc(o.go[0])}</button>` : ''}${o.undo ? `<button type="button" data-do="undo" data-a="${o.undo}">Undo</button>${o.close ? `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>` : ''}` : o.reload ? '<button type="button" data-do="reload">Reload</button>' : `<button type="button" data-do="hush" aria-label="Close this message">${KIT.line('close', 24)}</button>`}`; if (o.bad) APP.say(say);
   if (!calm.matches) el.animate([{ transform: 'translateY(16px)', opacity: 0 }, { transform: 'none', opacity: 1 }], { duration: 220, easing: EASE });
   const hide = () => { if (document.hidden || el.matches(':hover, :focus-within')) undoTimer = setTimeout(hide, 3000); else el.hidden = true; }; if (!o.stay) undoTimer = setTimeout(hide, o.bad ? 16000 : 12000);
 };
-APP.tell = say => { line(say, {}); APP.say(say); };
+APP.tell = (say, o) => { line(say, o || {}); APP.say(say); };      // o.go: [words, verb, argument], a way back to what it is about
 /** The connection is gone: said once, and it stays until it is back. The page can still be read. */
 APP.offline = (off, since) => { if (off) line(`You are offline. This is how it stood ${since}.`, { bad: true, stay: true }); else if (/^You are offline/.test($('#undo b')?.textContent || '')) { $('#undo').hidden = true; strip(false); APP.say('You are back online'); } };
 /** Reading the tracker again has not worked: the page says so, and from when it is, until it works. ok: it does again. */
@@ -365,7 +367,8 @@ document.addEventListener('keydown', ev => {
   if (ev.key === 'Escape' && !ev.defaultPrevented && stack.length) { ev.preventDefault(); return stack.length > 1 ? APP.back() : APP.close(); }
   if (mod && ev.key.toLowerCase() === 'k') { ev.preventDefault(); return APP.find(); }
   // The keyboard's Undo is the newest one that can be seen, never something done earlier and out of sight; held down, it is still one.
-  if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].filter(x => x.getClientRects().length && !x.closest('[inert]')).sort((x, y) => y.dataset.a - x.dataset.a)[0]; if (b && !ev.repeat) APP.undo(b.dataset.a); return; }
+  // When its line has gone, the first press brings the line back, which says what it is, and the next one takes it back (round 2: it did nothing and said nothing).
+  if (mod && !ev.shiftKey && ev.key.toLowerCase() === 'z' && !typing) { ev.preventDefault(); const b = [...$$('#undo:not([hidden]) [data-do=undo]'), ...$$('.view:not([hidden]) [data-do=undo]')].filter(x => x.getClientRects().length && !x.closest('[inert]')).sort((x, y) => y.dataset.a - x.dataset.a)[0]; if (ev.repeat) return; if (b) return APP.undo(b.dataset.a); const e = M.logOf().filter(M.canUndo).pop(); return e ? line(`${e.say}. Press again to take it back`, { undo: e.n }) : APP.tell('There is nothing to take back'); }
 });
 // The page scrolls inside its own box, so with the focus in the menu or nowhere the keys that scroll did nothing (round 1). The same in a panel whose heading has it.
 document.addEventListener('keydown', ev => {

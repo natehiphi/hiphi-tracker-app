@@ -89,7 +89,7 @@
 .team-which button{grid-template-columns:minmax(0,1fr) 24px}.team-which button>span{display:none} /* only a name: it has the whole width */
 @media (max-width:999px){
   .team .picture-rows:not(.team-cards) li{grid-template-columns:minmax(0,1fr) auto}.team-rows .team-t{grid-column:1/-1;padding:0}.team-rows .picture-what{grid-column:1}.team-rows .picture-do{grid-column:2}
-  .team .picture-do{flex-direction:column-reverse;align-items:flex-end;gap:2px}
+  .team .picture-do{flex-direction:column-reverse;align-items:flex-end;gap:2px;padding-left:4px}.team-rows .picture-why{overflow-wrap:anywhere}.team aside h2{margin-top:var(--s6)}
 }
 
 /* Write an update */

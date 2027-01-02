@@ -351,3 +351,7 @@
 #v-next-up.nx2 .nx-ended:has(.nx-side :is(.nx-card,.nx-yellow)) .nx-quiet .dawn{display:none}
 #v-next-up.nx2 .nx-ended .nx-side{display:flex;flex-direction:column}#v-next-up.nx2 .nx-ended .nx-side .nx-yellow{order:-1;align-self:flex-start;margin:14px 0 0 -16px}
 }
+/* round 2: on a phone the count of all and the line about what is about to close stand right under the job's own buttons */
+.nx-hand{display:flex;flex-direction:column;align-items:flex-start;gap:var(--s2);margin-top:var(--s2)}#v-next-up.nx2 .nx-hand .nx-all{margin:0}#v-next-up.nx2 .nx-hand .nx-yellow{margin:0 0 0 -16px;color:var(--ink)}
+/* the white card on the green page: a ring that is seen on white */
+#v-next-up.nx2 .nx-letter :focus-visible{outline-color:var(--ink)}

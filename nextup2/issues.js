@@ -42,7 +42,7 @@ LIST.define('bills/issues', {
   ],
   groupings: [['', 'What must happen first'], ['topic', 'Topic'], ['owner', 'Who owns it']],
   groups: q => q.group === 'topic' ? (S.categories || []).map(c => ({ key: c.key, name: c.name, test: r => r.i.category === c.key })).concat({ key: '', name: 'No topic', test: () => true })
-    : q.group === 'owner' ? [{ key: '', name: 'Nobody owns these', test: r => !W.owner(r.i) }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: r => W.owner(r.i) === p }))] : q.risk || q.words ? [] : GROUPS,
+    : q.group === 'owner' ? [{ key: '', name: 'Nobody owns these', test: r => !W.owner(r.i) }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: r => W.owner(r.i) === p }))] : q.risk || q.words ? [] : C.atRisk().length ? GROUPS.map(g => ({ ...g, name: { set: 'Others with a hearing', need: 'Others that need a hearing' }[g.key] || g.name })) : GROUPS,
   chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }],
   filters: [
     { key: 'words', name: 'Words', words: true, test: (r, v) => { const t = textOf(r); return M.slug(v).split('-').filter(Boolean).every(w => t.startsWith(w) || t.includes(`-${w}`)); } },

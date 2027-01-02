@@ -119,7 +119,7 @@ export const isLate = j => j.kind === 'late' || !!j.late || (!!j.behind && j.mis
 /** past the Capitol's deadline, and still taken until its hearing. A time of our own that was missed is not this: testimony that goes in is on time then */
 export const isPast = j => j.kind === 'late' || !!j.late;
 /** the two in words, the same ones everywhere (round 1: "late" was said of both) */
-export const lateSays = (j, at = when) => isPast(j) ? `Past the deadline, accepted until ${at(j.cap)}` : `Behind, due at the Capitol by ${at(j.cap)}`;
+export const lateSays = (j, at = when) => isPast(j) ? `Late, still accepted until ${at(j.cap)}` : `Late by our own day, the Capitol’s deadline is ${at(j.cap)}`;
 /** what is with me, in the order it is done. What was put down goes to the end of its day, never behind the work of another day (R-451, FINDINGS 1). Put off until an hour, it lets the work of tomorrow go before it too: it comes back in time by itself (round 1: it came back at once when the others of today were done) */
 export const nextUp = () => { const l = mine(me()), p = put(), up = l.filter(j => !p.includes(j.id)), down = p.map(k => l.find(j => j.id === k)).filter(Boolean), first = j => closing(j) || isLate(j) || isToday(j), hour = own().later || {}, near = j => !first(j) && dayOf(due(j).t) <= 1, rest = j => !first(j) && !near(j);
   return !down.length ? up : [...up.filter(first), ...down.filter(j => first(j) && !hour[j.id]), ...up.filter(near), ...down.filter(j => first(j) && hour[j.id]), ...down.filter(near), ...up.filter(rest), ...down.filter(rest)]; };

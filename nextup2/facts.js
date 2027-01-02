@@ -44,6 +44,7 @@ function introduced(b) {
 /** what stands about the bill, in words: [[name, html]] */
 export function facts(n) {
   const b = M.bill(n), r = b.raw, u = F.readUrl(r), desc = String(r.description || '').trim(), sum = String(r.public_summary || '').trim(), twins = b.twins.map(t => t.bill && M.bill(t.bill) ? `${link(['page', 'bill', t.bill], t.bill)}, ${esc(M.bill(t.bill).name)}. ${esc(M.answer(t.bill).where)}` : esc(t.n)).filter(Boolean);
+  const alive = x => x.stage !== 'stopped' && x.stage !== 'law', now = M.bills().filter(x => x !== b && alive(x) && !M.stillSays(x) && M.plain(x.name) === M.plain(b.name) && x.issues.some(i => b.issues.some(y => y.id === i.id)) && !b.twins.some(t => t.bill === x.number));      // the one that moves now, when this one rests (round 2)
   const hand = r.stage_override && STAGE_LABEL[r.stage_override], must = /^(second|floor|final)$/.test(b.stage) && !b.unknown && b.gate && b.gate.t < Infinity ? `${esc(mustIs(b))} by ${nb(esc(M.date(b.gate.t)))}${b.gate.name ? ` (${esc(b.gate.name)})` : ''}` : '';
   return [
     ['Stage', b.unknown ? 'The practice copy does not hold it. The real tracker shows it at once.' : `${esc(pathWords(b))}${hand ? `<br><small>Set by hand to “${esc(hand)}”. The Capitol’s record says “${esc(STAGE_LABEL[r.stage] || r.stage || 'nothing')}”.</small>` : ''}${M.admin() && APP.phone.matches ? `<br>${link(['leaf', 'billmenu-stage', n], 'Correct the stage')}` : ''}`],
@@ -52,6 +53,7 @@ export function facts(n) {
     [sum ? 'In the Capitol’s words' : 'What it does', desc && whatOf(b) !== desc && !same(desc, sum) && !same(desc, r.title) && `${esc(desc)}${sum ? '' : ' <small>(the Capitol’s words)</small>'}`],
     ['Official title', official(b) && !same(official(b), b.name) && esc(official(b))], ['Introduced by', introduced(b)],
     [`The same bill in the ${b.own === 'House' ? 'Senate' : 'House'}`, twins.join('<br>')],
+    ['Moving this year', (!alive(b) || M.stillSays(b)) && now.map(x => `${link(['page', 'bill', x.number], x.number)}, ${esc(x.name)}. ${esc(M.answer(x.number).where)}`).join('<br>')],
     ['Last action', r.last_action && `${esc(String(r.last_action).replace(/\s*&\s*/g, ' and '))}${r.last_action_date ? ` <small>${nb(esc(M.date(M.toT(`${String(r.last_action_date).slice(0, 10)}T12:00:00-10:00`))))}</small>` : ''}`],
     ['At the Capitol', u && `<a class="billpage-link1" href="${esc(u)}" target="_blank" rel="noopener">Read the bill<span class="sr">, opens in a new tab</span>${K.out(20)}</a>`],
   ].filter(x => x[1]);

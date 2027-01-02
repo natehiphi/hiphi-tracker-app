@@ -111,6 +111,48 @@ def a_stylesheet_that_does_not_come(p):
     b = p.chromium.launch(); pg = b.new_page(); n = []; pg.route('**/nextup2/style.css*', lambda r: (n.append(1), r.abort())); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR'); pg.wait_for_selector('#bare'); ok('did not load' in pg.inner_text('body') and 'Try again' in pg.inner_text('body') and not pg.is_visible('#page') and len(n) == 2, 'asked for twice, then it says so', [pg.inner_text('body')[:200], n]); b.close()
     b = p.chromium.launch(); pg = b.new_page(); n = []; pg.route('**/nextup2/style.css*', lambda r: (n.append(1), r.abort() if len(n) == 1 else r.fallback())); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR'); pg.wait_for_function(READY, timeout=60000); ok(len(n) == 2 and not pg.locator('#bare').count() and pg.evaluate("() => getComputedStyle(document.querySelector('header')).display") != 'block', 'lost once: fetched again, and nobody notices', n); b.close()
 
+# --- the words for late, and who has to act ---
+@test
+def one_word_for_late(p):
+    """confusing: behind, past the deadline, late; and a list that told Lauren to fix what Patti has"""
+    t = Copy(p); s = t.text('#v-next-up .nx-side'); ok('Late, accepted until 1:10 PM' in s, 'the card beside the job', s); ok('Patti: testimony for SB 3234, 30 minutes left' in s, 'the yellow line says what it is about', s)
+    t.to('#picture'); s = t.text(); ok('Late by our own day, the Capitol’s deadline is 9:30 AM' in s and 'Late, still accepted until 1:10 PM' in s and 'ehind' not in s and 'Past the' not in s, 'Big Picture', s[:900])
+    t.to('#picture/team', '.team-rows'); s = t.text(); ok('2 late by our own day' in s and 'ehind' not in s, 'the team’s day', s[:400]); ok('wait for approval' in t.text('#v-picture-team aside'), 'the number of testimonies', t.text('#v-picture-team aside')); t.press('#v-picture-team aside .team-h', 'for approval'); t.till("() => location.hash.startsWith('#bills/testimony')"); ok('state=approve' in t.js('() => location.hash'), 'opens them all, not the first one', t.js('() => location.hash'))
+    t.to('#bills?who=all', '.li-r'); s = t.text(); ok('Patti fixes testimony by 9:30 AM' in s and 'Late, accepted until 1:10 PM' in s, 'the list of bills', s[:700]); t.to('#bills/testimony?who=all', '.li-r'); s = t.text(); ok('Late, still accepted' in s and 'Heard without us' in s and 'Behind' not in s, 'the list of testimony', s[:500])
+    t.to('#next-up/all', '.wy'); ok('Late Fix the testimony Youth mental health' in t.text(), 'all with you: Late where the hour stands', t.text()[:500]); t.done('late')
+
+@test
+def bills_by_the_day_they_stop(p):
+    """worse: the ones with a hearing stood without the day by which they must pass"""
+    t = Copy(p); t.to('#bills?who=all&group=by', '.li-g h2'); g = [flat(x) for x in t.pg.locator(f'{V} .li-g h2').all_inner_texts()]; ok(any(x.startswith('Must have a hearing by') for x in g) and any(x.startswith('Have a hearing, must pass by') for x in g), 'two kinds of groups, each with its day', g); t.shot('gate')
+    n = t.js("() => document.querySelectorAll('main>.view:not([hidden]) .li-r').length"); ok(f'{n} bills' in t.text(), 'every bill stands in one of them, and in one only', [n, t.text()[:200]]); t.done('by day'); t = Copy(p, 'LN'); t.to('#bills?who=me', '.li-r'); s = t.text()
+    ok('on your issues that somebody else leads' in s, 'an issue’s owner is told of the ones others lead', s[-400:]); t.press(f'{V} .li-rest', 'on your issues'); t.till("() => /only=owned/.test(location.hash)"); ok('HB 2300' in t.text() and 'HB 2296' in t.text(), 'and sees them', t.text()[:600]); f = t.js("async () => JSON.stringify((await import(new URL('nextup2/facts.js', location.href).href)).facts('HB 428'))"); ok('Moving this year' in f and 'HB 2208' in f, 'the resting bill of the same name says which one moves now', f[:600]); t.done('owned')
+
+@test
+def taking_back(p):
+    """worse: Cmd Z did nothing, and Back closed the list with the panel beside it"""
+    t = Copy(p); t.job('SB 3025'); t.press(O + ' [data-do=finish]'); t.till("() => !document.querySelector('#undo').hidden"); t.calm(); t.js("() => { document.querySelector('#undo').hidden = true; }"); t.pg.keyboard.press('ControlOrMeta+z'); t.till("() => !document.querySelector('#undo').hidden"); ok('SB 3025' in t.text('#undo') and 'Press again' in t.text('#undo'), 'Cmd Z first says what it would take back', t.text('#undo'))
+    t.pg.keyboard.press('ControlOrMeta+z'); t.till("() => window.__nextup.M.jobsFor('SB 3025').some(j => j.kind === 'file' && !j.done)"); ok(True, 'and then does'); t.to('#bills?who=all', '.li-r'); h = t.js('() => location.hash'); t.pg.locator(f'{V} .li-r .li-go').nth(3).click(); t.calm(); t.till("() => /open=/.test(location.hash)"); ok('Stage' not in t.text(f'{V} .li-side'), 'the panel beside the list says what the bill does, not its stage twice', t.text(f'{V} .li-side')[:300])
+    t.pg.go_back(); t.till("() => !/open=/.test(location.hash)"); ok(t.js('() => location.hash') == h and t.pg.locator(f'{V} .li-r').count() > 10, 'Back closes the panel and leaves the list', t.js('() => location.hash')); t.done('back')
+
+@test
+def handing_on(p):
+    """confusing: nobody said whether the person was told"""
+    t = Copy(p); t.job('HB 1562'); t.js("() => { const A = window.__nextup.APP; A.verbs['nx-give'](A.openJob); }"); t.pg.wait_for_selector(O + ' [data-do=give]'); t.press(O + ' [data-do=give]', 'Kevin'); t.till("() => !document.querySelector('#undo').hidden"); s = t.text('#undo'); ok('Kevin has not been told' in s and 'Tell Kevin' in s and 'Undo' in s, 'it says so, with the way to tell him', s); t.done('given')
+    t = Copy(p, size=PHONE); s = t.text(O); ok(s.index('10 with you') < s.index('Patti: testimony') < s.index('HIPHI supports'), 'on a phone the count and the alarm stand above the testimony', s[:400]); ok(t.pg.locator('#v-next-up .nx-all').count() == 1 and t.pg.locator('#v-next-up .nx-yellow').count() == 1, 'each once'); ok(t.pg.locator('#v-next-up .nx-card').count() == 2, 'the same two jobs come next as on a laptop'); t.shot('phone'); t.done('phone')
+
+@test
+def sorting(p):
+    """confusing: closing lost the answers without a word, and choosing an issue gave the bill to somebody else"""
+    t = Copy(p); t.leaf('sort', None, '[data-do=sort]'); n = t.js("() => window.__nextup.APP.toSort"); t.press('#leaf [data-do=sort][data-b=work]'); ok('Save, next bill' in t.text('#leaf .p-foot'), 'the button says that it saves', t.text('#leaf .p-foot')); t.press('#leaf [data-do=newothers]'); b = t.pg.locator('#leaf [data-newissue]'); name = t.js("() => document.querySelector('#sort-issues option:nth-child(5)').value"); b.fill(name); t.calm(); t.till("n => [...document.querySelectorAll('#leaf [data-do=newissue][aria-pressed=true]')].some(e => e.innerText.includes(n))", name); ok(True, 'an issue is typed')
+    ok(t.js("() => { const l = [...document.querySelectorAll('#leaf [data-do=newwho][aria-pressed=true]')]; return l.length === 1 && /^You/.test(l[0].innerText); }"), 'the lead shown stays', t.text('#leaf')); t.pg.keyboard.press('Escape'); t.till("() => document.querySelector('#leaf').hidden && /not sorted yet/.test(document.querySelector('#undo').innerText)"); ok(t.js("() => window.__nextup.APP.toSort") == n, 'nothing was saved'); t.press('#undo button', 'Back to it'); t.pg.wait_for_selector('#leaf [data-do=newwho]'); ok(t.js("n => [...document.querySelectorAll('#leaf [data-do=newissue][aria-pressed=true]')].some(e => e.innerText.includes(n))", name), 'and the answers are still there', t.text('#leaf')); t.done('sort')
+
+@test
+def asked_today(p):
+    """worse: with the chair asked, the first page forgot the bill"""
+    t = Copy(p, 'JM'); t.job('SB 11'); t.press(O + ' [data-do=finish]'); t.till("() => document.querySelector('#v-next-up .open[data-k=all]')"); t.calm(); s = t.text(O); ok('asked for SB 11 today, no answer yet' in s and 'stops Thu 19 March' in s, 'it says what is still open', s); t.press(O + ' [data-do=answer]'); t.pg.wait_for_selector('#leaf h1'); ok(True, 'and opens the answer'); t.done('asked')
+    t = Copy(p, 'LN'); s = t.text('#v-next-up .nx-side'); ok('Ask for 10 hearings 3 by this day: ' in s and 'SB 2211' in s, 'whoever runs the team sees which hearings come next', s); t.shot('manager'); t.done('manager')
+
 # --- more checks are put in above this line ---
 with sync_playwright() as p:
     for n, f in T.items():

@@ -19,7 +19,7 @@ export const restDay = b => restOf(b).t;
 export const suggGone = k => { const s = all()[k]; return !!s && (s.state !== 'later' || Date.now() - s.at < 14 * DAY); };
 /** saved fresh over what is there now, only this one key; for APP.change */
 export const sugg = (k, state, say, at) => D.setOwn('sugg', (o = {}) => ({ ...o, [k]: { state, at: at ?? Date.now() } }), say);
-APP.verbs.sugg = (k, state) => APP.change(() => sugg(k, state, state === 'done' ? 'Done, and gone from your suggestions' : state === 'later' ? 'Back in two weeks' : 'You will not see this one again'), { stay: true });
+APP.verbs.sugg = (k, state) => APP.change(() => state === 'week' ? sugg(k, 'later', 'Back in one week', Date.now() - 7 * DAY) : sugg(k, state, state === 'done' ? 'Done, and gone from your suggestions' : state === 'later' ? 'Back in two weeks' : 'You will not see this one again'), { stay: true });
 
 // ---------- mail: the address and the subject. The words are the person's own ----------
 export const write = (to, about) => APP.phone.matches ? `mailto:${to.join(',')}?subject=${encodeURIComponent(about)}` : `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to.join(','))}&su=${encodeURIComponent(about)}`;

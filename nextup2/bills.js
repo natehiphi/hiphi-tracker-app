@@ -18,13 +18,15 @@ const LETTER = /^(write|fix|approve|second|file|late|check)$/, letter = b => (wo
 // ---------- what comes next, in a few words, and when: the one thing the list is sorted by ----------
 const DO = { write: 'Write testimony', fix: 'Fix testimony', approve: 'Approve testimony', second: 'Approve testimony', file: 'File testimony', late: 'File testimony', check: 'Did it go in?' };
 // A second approval that others give names them: "Jaylen or Jess approve by" says who and what, where "Second approval by" read as a name (round 1).
-const names = j => j.kind === 'second' && !M.has(j) && j.ids.length < 3 ? `${M.list(j.ids.map(M.nameOfId), 'or')} ${j.ids.length === 1 ? 'approves' : 'approve'}` : DO[j.kind];
+// And testimony that is with somebody who does not lead the bill names them, or one would chase the lead (round 2): "Patti fixes testimony by 9:30 AM".
+const DOES = { write: 'writes', fix: 'fixes', file: 'files', late: 'files', approve: 'approves' }, notLead = j => !M.has(j) && j.ids.length === 1 && !j.b.leads.includes(M.nameOfId(j.ids[0]));
+const names = j => j.kind === 'second' && !M.has(j) && j.ids.length < 3 ? `${M.list(j.ids.map(M.nameOfId), 'or')} ${j.ids.length === 1 ? 'approves' : 'approve'}` : DOES[j.kind] && notLead(j) ? `${M.nameOfId(j.ids[0])} ${DOES[j.kind]} testimony` : DO[j.kind];
 const on = (t, hour) => M.dayOf(t) <= 0 ? M.time(t) : hour ? `${M.date(t)}, ${M.time(t)}` : M.date(t);      // today it is the hour that counts, later the day
 const next = LIST.per(() => new Map()), nextOf = b => next().get(b) || (next().set(b, nextIs(b)), next().get(b));
 function nextIs(b) {
   if (b.stage === 'law') return { t: 9e7, say: 'It is law' }; if (b.stage === 'stopped') return { t: 9e8, say: 'Stopped' };
   const j = letter(b), h = first(b), r = risk().get(b);
-  if (r?.why === 'late') return { t: r.until, say: M.isPast(r.job) ? 'Past the deadline, until' : 'Testimony behind, due', at: on(r.until) };
+  if (r?.why === 'late') return { t: r.until, say: M.isPast(r.job) ? 'Late, accepted until' : `${names(r.job)} by`, at: on(r.until) };
   if (j) return j.kind === 'check' ? { t: j.start, say: DO.check } : { t: M.due(j).t, say: `${names(j)} by`, at: on(M.due(j).t) };
   const c = h && choose(b); if (c) return { t: M.due(c).t, say: 'Choose our position by', at: on(M.due(c).t) };      // before the hearing, as on the first page: the row said only when it is heard
   if (h) return { t: h.at, say: 'Hearing', at: on(h.at, true) }; if (b.position === 'm') return { t: 8e7, say: 'We monitor it' };
@@ -47,12 +49,12 @@ const posOf = b => ({ 2: 'strongly_support', 1.5: 'support_amend', 1: 'support',
 const STEPS = [['introduced', 'Just introduced'], ...['first', 'second'].flatMap(c => [[`${c}_triple`, 'the first of its three committees'], [`${c}_lateral`, ''], [`${c}_decking`, 'its last committee'], [`${c}_floor`, 0]].map(([k, w]) => [k, `${c === 'first' ? 'First' : 'Second'} chamber: ${w === 0 ? 'the full vote is next' : w ? `must clear ${w}` : 'must reach its last committee'}`]))], isStep = v => STEPS.some(x => x[0] === v);
 const STAGE = [['first', 'In its first chamber'], ['second', 'In its second chamber'], ['floor', 'Waiting for a full vote'], ['final', 'At the conference step'], ['governor', 'With the Governor'], ['law', 'It is law'], ['stopped', 'Stopped'], ...STEPS], stageOf = b => b.stage === 'second' ? (stands(b) === 'floor' ? 'floor' : b.chamber === b.own ? 'first' : 'second') : b.stage;
 const { camps, campName, campSlug } = L, campOf = v => camps().find(c => c.slug === v || c.id === v), inCamp = (b, v) => (S.billCampaigns?.[b.id] || []).includes(campOf(v)?.id), campsOf = b => (S.billCampaigns?.[b.id] || []).map(id => campName(camps().find(c => c.id === id))).filter(Boolean);
-const TESTIMONY = [['write', 'To write or fix'], ['approve', 'Waits for approval'], ['file', 'To file'], ['late', 'Behind, or past the deadline'], ['in', 'Filed at least once'], ['no', 'None yet']];
+const TESTIMONY = [['write', 'To write or fix'], ['approve', 'Waits for approval'], ['file', 'To file'], ['late', 'Late'], ['in', 'Filed at least once'], ['no', 'None yet']];
 const testimony = (b, v) => { const j = letter(b); return v === 'late' ? risk().get(b)?.why === 'late' : v === 'in' ? b.past.length > 0 : v === 'no' ? !j && !b.past.length : !!j && (v === 'write' ? /^(write|fix)$/ : v === 'approve' ? /^(approve|second)$/ : /^(file|late|check)$/).test(j.kind); };
 const introducers = LIST.per(() => { const m = new Map(); LIST.base(LIST.def('bills')).forEach(b => b.from.forEach(id => m.set(String(id), 1))); return [...m.keys()].map(id => [id, M.legislator(id)?.name]).filter(x => x[1]).sort((a, b) => a[1].localeCompare(b[1])); });
 // Every committee a bill was sent to: the ones behind it, the one it is in, and the ones still to come. "CPH/WAM" is two.
 const ever = new WeakMap(), sentTo = b => { let l = ever.get(b.raw); if (!l) ever.set(b.raw, l = [...new Set([...(b.raw.referrals || []), b.raw.committee || ''].flatMap(c => String(c).split(/[/,\s]+/)).filter(Boolean).concat(b.at))]); return l; };
-const muted = b => !!S.mutes?.has(b.id);
+const muted = b => !!S.mutes?.has(b.id), owned = b => alive(b) && !M.yoursBill(b) && b.issues.some(i => i.owner_id === M.meId());      // owned: on an issue of yours, and with somebody else (round 2: whoever owns the issue did not see its living bill)
 const filters = [
   { key: 'words', name: 'Words', words: true, test: (b, v) => finds(b, v) },      // the same words in the same places as Find, so that both find the same bills
   { key: 'issue', name: 'Issue', many: true, words: v => M.issueOf(v) || v, options: () => (S.issues || []).filter(i => !i.archived_at).map(i => [slugOf(i), i.name]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => b.issues.some(i => slugOf(i) === v) },
@@ -66,11 +68,11 @@ const filters = [
   { key: 'sent', name: 'Committee, ever', rare: true, many: true, words: v => M.stopName([v]) || v, options: () => [...new Set(M.bills().flatMap(sentTo))].map(c => [c, M.stopName([c])]).sort((a, b) => a[1].localeCompare(b[1])), test: (b, v) => sentTo(b).includes(v) },
   { key: 'testimony', name: 'Testimony', options: () => TESTIMONY, test: testimony },
   { key: 'coalition', name: 'Coalition', many: true, options: () => camps().map(c => [campSlug(c), campName(c)]), test: inCamp },
-  { key: 'risk', name: 'At risk', rare: true, options: () => [['1', 'At risk'], ['late', 'Its testimony is behind, or past the deadline'], ['filing', 'Not filed, its deadline is near'], ['ask', 'Nobody has asked, last day'], ['nolead', 'Nobody leads it, a week left']], test: (b, v) => { const r = risk().get(b); return !!r && (v === '1' || r.why === v); } },
+  { key: 'risk', name: 'At risk', rare: true, options: () => [['1', 'At risk'], ['late', 'Its testimony is late'], ['filing', 'Not filed, its deadline is near'], ['ask', 'Nobody has asked, last day'], ['nolead', 'Nobody leads it, a week left']], test: (b, v) => { const r = risk().get(b); return !!r && (v === '1' || r.why === v); } },
   { key: 'chamber', name: 'Chamber now', rare: true, options: () => [['House', 'House'], ['Senate', 'Senate']], test: (b, v) => b.chamber === v },
   { key: 'priority', name: 'Priority', rare: true, options: () => [['top', 'Top: we feel strongly'], ['other', 'All others']], test: (b, v) => (Math.abs(b.position) === 2) === (v === 'top') },
   { key: 'sponsor', name: 'Introduced by', none: 'Anyone', rare: true, many: true, options: () => introducers(), words: v => M.legislator(v)?.name || v, test: (b, v) => b.from.map(String).includes(v) },
-  { key: 'only', name: 'Only', rare: true, many: true, options: () => [['changed', 'With changes'], ['muted', 'Muted by you'], ['carried', `Carried over from ${M.state().year - 1}`]], test: (b, v) => v === 'muted' ? muted(b) : v === 'changed' ? !!b.raw.current_version : !!carryWords(b.raw) },
+  { key: 'only', name: 'Only', rare: true, many: true, apart: true, options: () => [['changed', 'With changes'], ['muted', 'Muted by you'], ['owned', 'On your issues, led by others'], ['carried', `Carried over from ${M.state().year - 1}`]], test: (b, v) => v === 'muted' ? muted(b) : v === 'owned' ? owned(b) : v === 'changed' ? !!b.raw.current_version : !!carryWords(b.raw) },
   // Left out until asked for. A stage or a position that names them asks for them too.
   // Bills somebody muted are looked for by themselves, under Only (round 1: "+2" here showed one of the two, and neither was marked). The old address still works.
   { key: 'also', name: 'Also show', add: true, many: true, options: () => [['watch', 'Bills we monitor'], ['stopped', 'Stopped bills, and law'], ['last', 'Bills of earlier sessions'], ['muted', 'Bills you muted', 'old']],
@@ -90,9 +92,11 @@ const GROUPS = [
   { key: 'asked', name: 'Asked, waiting for the chair', test: b => stands(b) === 'needs' },
   { key: 'set', name: 'Hearing set, nothing to do yet', test: b => stands(b) === 'set' }, { key: 'new', name: 'Not with a committee yet', test: b => stands(b) === 'new' },
   { key: 'watch', name: 'We monitor these', test: b => alive(b) && b.position === 'm' }, { key: 'dead', name: 'Stopped, or law', test: dead }, { key: 'rest', name: 'Nothing to do now', test: () => true }];
+const riskLetters = q => C.atRisk().some(r => letter(r.b) && (q.who !== 'me' || M.yoursBill(r.b)));
 const byLead = () => [{ key: '', name: 'No lead', test: b => !b.leads.length }, ...[M.me(), ...M.people().filter(p => p !== M.me())].map(p => ({ key: p, name: p === M.me() ? 'You' : p, test: b => b.leads.includes(p) }))];
-// What the old page of deadlines said: which bills still have to get a hearing, by the day they stop without one.
-const byGate = () => [...C.byGate(C.need()).map(({ gate: g }) => ({ key: g.id, name: g.name ? `Must have a hearing by ${M.date(g.t)} (${g.name})` : 'Needs a hearing', test: b => stands(b) === 'needs' && (b.gate?.id || '') === g.id })), { ...GROUPS.find(g => g.key === 'set'), name: 'Have a hearing' }, GROUPS.find(g => g.key === 'watch'), GROUPS.find(g => g.key === 'dead'), GROUPS.find(g => g.key === 'rest')];
+// What the old page of deadlines said: which bills still have to get a hearing, by the day they stop without one; and which have one and must still pass by then (round 2: those stood together without a day).
+const gatesOf = l => [...new Map(l.filter(b => b.gate && b.gate.t < Infinity).map(b => [b.gate.id, b.gate])).values()], dayOf1 = g => g.name ? `${M.date(g.t)} (${g.name})` : '';
+const byGate = () => { const need = C.byGate(C.need()).map(x => x.gate), set = gatesOf(C.have(C.ours())), key = b => b.gate?.id || ''; return [...[...need.map(g => ({ key: g.id, t: g.t ?? 9e9, name: g.name ? `Must have a hearing by ${dayOf1(g)}` : 'Needs a hearing', test: b => stands(b) === 'needs' && key(b) === g.id })), ...set.map(g => ({ key: `set:${g.id}`, t: g.t + .01, name: `Have a hearing, must pass by ${dayOf1(g)}`, test: b => stands(b) === 'set' && key(b) === g.id }))].sort((a, b) => a.t - b.t), { ...GROUPS.find(g => g.key === 'set'), name: 'Have a hearing' }, GROUPS.find(g => g.key === 'watch'), GROUPS.find(g => g.key === 'dead'), GROUPS.find(g => g.key === 'rest')]; };
 // A bill with two issues stands under both. The name of an issue opens its page.
 const byIssue = () => [...M.issueNames().map(n => ({ key: n, name: n, shared: true, press: ['to', L.write({ v: 'issue', a: slugOf(M.issueRow(n) || { name: n }) })], test: b => b.issues.some(i => i.name === n) })), { key: '', name: 'No issue yet', test: () => true }];
 // Whom to ask: one block for each committee with its chair, the one with the earliest last day first. A bill that two committees hear together stands under both names at once.
@@ -132,7 +136,9 @@ const foot = q => {
   const w = q.words ? split(q.words) : [], s = w.length && !q.subject && M.subjects().find(c => w.every(x => starts(M.plain(c.name), x))), to = s && { ...q, words: '', subject: s.key }, m = s ? LIST.rows('bills', to).length : 0;
   const about = m ? `<button type="button" class="li-rest" ${K.does('to', `#bills?${new URLSearchParams(Object.entries(to).filter(([k, v]) => v && k !== 'open'))}`)}>See the ${m} about ${esc(low(s.name))}<i class="fi-chev"></i></button>` : '';
   const other = k => LIST.rows('bills', { ...q, also: (on.includes(k) ? on.filter(x => x !== k) : [...on, k]).join(',') }).length;
-  return about + REST.map(([k, say]) => [k, say, on.includes(k), Math.abs(other(k) - n)]).filter(x => x[3] > 0).map(([k, say, is, more]) => `<button type="button" class="li-rest" ${K.does('fi-set', 'also', k)}>${say(more, is)}${is ? '' : '<i class="fi-chev"></i>'}</button>`).join('');
+  const go = (only, who, say) => { const m = LIST.rows('bills', { who, only }).length; return m ? `<button type="button" class="li-rest" ${K.does('to', `#bills?who=${who}&only=${only}`)}>${say(m)}<i class="fi-chev"></i></button>` : ''; };
+  const hid = q.who === 'me' && !Object.keys(q).some(k => !/^(who|sort|group|cols|open|also)$/.test(k)) ? go('owned', 'all', m => `See ${m} on your issues that somebody else leads`) + go('muted', 'me', m => `See ${m} you muted`) : '';
+  return about + hid + REST.map(([k, say]) => [k, say, on.includes(k), Math.abs(other(k) - n)]).filter(x => x[3] > 0).map(([k, say, is, more]) => `<button type="button" class="li-rest" ${K.does('fi-set', 'also', k)}>${say(more, is)}${is ? '' : '<i class="fi-chev"></i>'}</button>`).join('');
 };
 const talk = LIST.per(() => new Set(M.unread().map(t => t.bill)));      // bills with a message this person has not read
 const touched = b => S.pulse?.[b.id]?.last_team_touch || null;
@@ -168,7 +174,7 @@ LIST.define('bills', {
     { key: 'touch', name: 'We last did something', width: 190, extra: true, cell: b => { const t = touched(b); return t ? esc(M.date(M.toT(t))) : 'Nothing yet'; }, sort: b => touched(b) ? -Date.parse(touched(b)) : null },
   ],
   groupings: [['', 'What must happen first'], ['by', 'The day it stops'], ['lead', 'Who leads'], ['issue', 'Issue'], ['committee', 'Committee and chair']],
-  groups: q => q.group === 'by' ? byGate() : q.group === 'lead' ? byLead() : q.group === 'issue' ? byIssue() : q.group === 'committee' ? byCommittee(q) : q.risk || q.hearing || q.by || q.words ? [] : GROUPS,
+  groups: q => q.group === 'by' ? byGate() : q.group === 'lead' ? byLead() : q.group === 'issue' ? byIssue() : q.group === 'committee' ? byCommittee(q) : q.risk || q.hearing || q.by || q.words ? [] : riskLetters(q) ? GROUPS.map(g => g.key === 'letter' ? { ...g, name: 'Other testimony to finish' } : g) : GROUPS,
   chips: [{ say: 'At risk', q: { risk: '1' } }, { say: 'Have a hearing', q: { hearing: 'have' } }, { say: 'Need one', q: { hearing: 'need' } }], filters,
   open: b => ['to', L.write({ v: 'bill', a: b.number })],
   beside: b => K.billBeside(b.number),
