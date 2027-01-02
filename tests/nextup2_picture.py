@@ -107,6 +107,7 @@ def leads(p):
     def setup(rec):
         for a in list(rec.data['bill_assignments']):
             if a['bill_id'] == next(b['id'] for b in rec.data['bills'] if b['bill_number'] == 'HB2444'): rec.data['bill_assignments'].remove(a)
+        rec.data['testimony_drafts'].clear(); rec.data['hearings'].clear()      # no testimony at risk, which would come first: the page shows five rows
     t = march(p, setup); pg = t.pg; go(pg, EVERYONE); li = pg.locator(f'{V} .picture-risk li[data-why=nolead]').first; ok(li.count() == 1, 'lead: a bill nobody leads is at risk', said(pg)[:500]); n = li.get_attribute('data-n'); li.locator('button').click(); leaf(pg, 'Choose a lead'); pg.locator('#leaf [data-do=togglelead][data-b=Kevin]').click(); pg.wait_for_function("() => document.querySelector('#leaf').hidden"); w = t.rec.writes_to('bill_assignments', 'POST'); b = w[-1]['body'] if w else {}; b = b[0] if isinstance(b, list) else b
     ok(b.get('advocate_id') == by(t.rec, 'KV')['id'] and b.get('bill_id') == next(x['id'] for x in t.rec.data['bills'] if x['bill_number'] == n.replace(' ', '')), 'lead: saved as Staff v6 saves it, in bill_assignments', w); ok(not pg.locator(f'{V} .picture-risk li[data-why=nolead][data-n="{n}"]').count(), 'lead: the row does not ask any more'); t.done('lead')
 

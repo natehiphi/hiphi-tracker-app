@@ -44,8 +44,8 @@ def going(p):
 @test
 def leads(p):
     """choosing who leads: the numbers are the ones the page Team says"""
-    t = Practice(p); r = t.js("async () => { const M = await import('/nextup2/m.js'); return Object.fromEntries(M.people().map(x => [x, M.working().filter(b => b.leads.includes(x)).length])); }"); t.go('#picture?who=all'); b = t.pg.locator('.view:not([hidden]) button', has_text='Choose a lead').first
-    ok(b.count() > 0, 'Big Picture offers to choose a lead'); b.click(); t.wait("/Leads? \\d|leads? \\d/.test(document.querySelector('#leaf').innerText)"); s = t.text('#leaf'); ok(all(f' {n} ' in f' {s} ' for x, n in r.items() if n and x in s) and '106' not in s, 'the panel says what Team says', [r, s[:400]]); t.done('leads')
+    t = Practice(p); r = t.js("async () => { const M = await import('/nextup2/m.js'); return Object.fromEntries(M.people().map(x => [x, M.working().filter(b => b.leads.includes(x)).length])); }"); t.go('#picture?who=all'); n = t.js("async () => { const C = await import('/nextup2/count.js'); return C.atRisk(C.ours()).find(x => x.why === 'nolead')?.b.number; }")
+    ok(n, 'a bill at risk that nobody leads'); t.js("n => window.__nextup.APP.leaf('billmenu-lead', n)", n); t.wait("/Leads? \\d|leads? \\d/.test(document.querySelector('#leaf').innerText)"); s = t.text('#leaf'); ok(all(f' {n} ' in f' {s} ' for x, n in r.items() if n and x in s) and '106' not in s, 'the panel says what Team says', [r, s[:400]]); t.done('leads')
 
 @test
 def finding(p):
