@@ -139,7 +139,7 @@ def taking_back(p):
 def handing_on(p):
     """confusing: nobody said whether the person was told"""
     t = Copy(p); t.job('HB 1562'); t.js("() => { const A = window.__nextup.APP; A.verbs['nx-give'](A.openJob); }"); t.pg.wait_for_selector(O + ' [data-do=give]'); t.press(O + ' [data-do=give]', 'Kevin'); t.till("() => !document.querySelector('#undo').hidden"); s = t.text('#undo'); ok('Kevin has not been told' in s and 'Tell Kevin' in s and 'Undo' in s, 'it says so, with the way to tell him', s); t.done('given')
-    t = Copy(p, size=PHONE); s = t.text(O); ok(s.index('10 with you') < s.index('Patti: testimony') < s.index('HIPHI supports'), 'on a phone the count and the alarm stand above the testimony', s[:400]); ok(t.pg.locator('#v-next-up .nx-all').count() == 1 and t.pg.locator('#v-next-up .nx-yellow').count() == 1, 'each once'); ok(t.pg.locator('#v-next-up .nx-card').count() == 2, 'the same two jobs come next as on a laptop'); t.shot('phone'); t.done('phone')
+    t = Copy(p, size=PHONE); s = t.text(O); ok(s.index('10 with you') < s.index('Patti: testimony') < s.index('HIPHI supports'), 'on a phone the count and the alarm stand above the testimony', s[:400]); ok(t.pg.locator('#v-next-up .nx-all').count() == 1 and t.pg.locator('#v-next-up .nx-yellow').count() == 1, 'each once'); ok(t.pg.locator('#v-next-up .nx-card').count() == 1, 'one job comes next on a phone, where a laptop has room for two'); t.shot('phone'); t.done('phone')
 
 @test
 def sorting(p):

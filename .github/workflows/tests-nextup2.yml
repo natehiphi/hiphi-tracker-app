@@ -149,6 +149,9 @@ jobs:
       - name: "Next Up 2: who gets in while Nate tries it out (R-451)"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup2_gate.py http://127.0.0.1:8833
+      - name: "Next Up 2: what three people who did not build it found in one's own pages and More stays mended (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 5 }}
+        run: python3 tests/nextup2_tried.py http://127.0.0.1:8833
       - name: "Next Up 2: started and sent"
         if: ${{ !cancelled() && matrix.shard == 5 }}
         run: python3 tests/nextup2_starts.py http://127.0.0.1:8833
