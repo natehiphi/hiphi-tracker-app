@@ -30,11 +30,11 @@ const entry = (x, role = '') => { const t = x.href ? 'a' : 'button'; return `<${
 export const asPage = () => groups().map(g => `<section class="mm-group"><h2>${esc(g.name)}</h2><ul>${g.list.map(x => `<li${LARGE.test(x.key) ? ' class="mm-wide"' : ''}>${entry(x)}</li>`).join('')}</ul></section>`).join('');
 
 // ---------- the panel under the word, on a laptop ----------
-let open = false, size = ''; const word = () => document.getElementById('more'), box = () => { let m = document.getElementById('mm'); if (!m) { m = document.createElement('div'); m.id = 'mm'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'More'); m.hidden = true; document.body.append(m); } return m; };
+let open = false, stood = ''; const word = () => document.getElementById('more'), box = () => { let m = document.getElementById('mm'); if (!m) { m = document.createElement('div'); m.id = 'mm'; m.setAttribute('role', 'menu'); m.setAttribute('aria-label', 'More'); m.hidden = true; document.body.append(m); } return m; };
 const shut = back => { if (!open) return; open = false; box().hidden = true; word().setAttribute('aria-expanded', 'false'); if (back) word().focus({ preventScroll: true }); };
-const sized = () => `${innerWidth}x${innerHeight}`;
+const stands = () => [innerWidth, innerHeight, location.hash].join();      // where it was opened
 const show = inside => {
-  const b = word(), m = box(); open = true; size = sized(); b.setAttribute('aria-expanded', 'true');
+  const b = word(), m = box(); open = true; stood = stands(); b.setAttribute('aria-expanded', 'true');
   m.innerHTML = groups().map(g => `<div role="group" aria-label="${esc(g.name)}" class="mm-group"><p aria-hidden="true">${esc(g.name)}</p>${g.list.map(x => entry(x, ' role="menuitem" tabindex="-1"')).join('')}</div>`).join(''); m.hidden = false; m.scrollTop = 0;
   const r = b.getBoundingClientRect(), edge = parseFloat(getComputedStyle(document.querySelector('header')).paddingLeft); m.style.top = `${r.bottom + 6}px`; m.style.left = `${Math.max(edge, Math.min(r.left, innerWidth - m.offsetWidth - edge))}px`;
   if (inside) m.querySelector('[role=menuitem]').focus({ preventScroll: true });      // opened with the keyboard: it goes on in the panel
@@ -51,5 +51,5 @@ document.addEventListener('keydown', ev => {
   const to = { ArrowDown: () => all[(i + 1) % all.length], ArrowUp: () => all[i < 1 ? all.length - 1 : i - 1], ArrowRight: () => i < 0 ? all[0] : side(1), ArrowLeft: () => i < 0 ? all[0] : side(-1), Home: () => all[0], End: () => all[all.length - 1] }[ev.key];
   if (to) { ev.preventDefault(); ev.stopImmediatePropagation(); const e = to(); e.focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); }
 }, true);
-// Only a window that has changed: the app sends a resize of its own when the line at the foot comes or goes (app.js, strip), and More shut under one's hand when the connection was lost.
-addEventListener('resize', () => { if (size !== sized()) shut(); }); addEventListener('popstate', () => shut());
+// Only a window or an address that has changed. The app sends a resize of its own when the line at the foot comes or goes (app.js, strip), and a panel that was closed takes back its step a moment later: More shut under one's hand.
+['resize', 'popstate'].forEach(k => addEventListener(k, () => { if (stood !== stands()) shut(); }));

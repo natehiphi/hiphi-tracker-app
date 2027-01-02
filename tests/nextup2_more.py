@@ -62,6 +62,7 @@ class Copy:
     def calm(self): self.till("() => !window.__nextup.APP.resting() && !document.getAnimations().some(a => a.playState === 'running' && a.effect?.getTiming().iterations !== Infinity)")
     def js(self, s, a=None): return self.pg.evaluate(s, a)
     def more(self):
+        if self.pg.locator('#mm').is_visible(): self.pg.keyboard.press('Escape')      # still open from the step before: a second press on the word would shut it
         self.js("() => { const A = window.__nextup.APP; A.close(true); A.go('next-up'); }"); self.calm()
         if self.phone: self.pg.click('header>nav>[data-of=find]'); self.till("window.__nextup.APP.at.v === 'find' && !!document.querySelector('#v-find [data-more]')")
         else: self.pg.click('#more'); self.till("!!document.querySelector('#mm:not([hidden]) [data-more]')")
@@ -135,6 +136,7 @@ def more_keyboard(p):
     t.more(); pg.click('#me'); t.till("!document.querySelector('#leaf').hidden"); ok(not on()[1], 'more: the press that shuts it also does what it is for', on()); pg.keyboard.press('Escape'); t.till("document.querySelector('#leaf').hidden"); t.calm()
     # the app's own line at the foot comes with a resize that it makes up (the connection was lost): More stays. A window that really changes shuts it
     t.more(); t.js("window.__nextup.APP.offline(true, 'at 9:00 AM')"); pg.wait_for_selector('#undo.stay'); ok(on()[1], 'more: a line at the foot does not shut it', on()); t.js('window.__nextup.APP.offline(false)'); ok(on()[1], 'more: nor does the connection that is back', on())
+    t.js("dispatchEvent(new PopStateEvent('popstate', { state: history.state }))"); ok(on()[1], 'more: nor does the step that a closed panel takes back a moment later', on())
     pg.set_viewport_size({'width': 1300, 'height': 900}); t.till("document.querySelector('#mm').hidden"); ok(on()[2] == 'false', 'more: a window that changes shuts it', on()); pg.set_viewport_size({'width': 1440, 'height': 900}); t.calm()
     # what opens from it is a panel like any other: closed, the focus is back at the word
     t.more(); pg.click('#mm [data-more=colours]'); t.till("!document.querySelector('#leaf').hidden"); pg.keyboard.press('Escape'); t.till("document.querySelector('#leaf').hidden"); ok(on()[0] == 'more', 'more: a panel opened from it gives the focus back to the word', on())
