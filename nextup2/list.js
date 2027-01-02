@@ -91,8 +91,9 @@ const buttons = (id, q) => { const on = sides.get(id) === 'filter' && !phone(); 
 function chips(id, d, q) {
   const quick = d.chips.map((c, i) => { const ks = Object.keys(c.q), on = ks.every(k => q[k] === c.q[k]); return { i, c, ks, on }; }), off = new Set(quick.filter(x => x.on).flatMap(x => x.ks)), mine = F.isList(id, q);
   const more = mine ? [] : F.chosen(id, q).filter(x => !off.has(x.key)), any = quick.some(x => x.on) || more.length || mine, saved = F.lists(id).filter(l => l.id === mine?.id || !phone()).slice(0, 3);
+  const bare = q.who === 'me' && !W.any() && !len(id, { who: 'me' });      // nothing to count for somebody with no bills: three noughts say less than none
   const one = x => `<button type="button" class="li-chip" ${does('li-chip', x.i)} aria-pressed="${x.on}">${esc(x.c.say)} <em>${len(id, { ...without(d, plainQ(q), x.ks), ...x.c.q })}</em>${x.on ? icon : ''}</button>`;
-  const l = [...quick.filter(x => x.on || !phone() || !any && !x.c.wide).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
+  const l = [...quick.filter(x => x.on || !bare && (!phone() || !any && !x.c.wide)).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
     ...more.map((x, i) => `<button type="button" class="li-chip${i ? '' : ' li-gap'}" ${does('fi-set', x.key, x.value)} aria-pressed="true" aria-label="${esc(`${x.name}: ${x.say}. Take it off`)}">${esc(x.say)}${icon}</button>`), any && !mine && (more.length + off.size > 1) ? `<button type="button" class="li-clear" ${does('li-clear')}>Clear</button>` : ''].filter(Boolean);
   return `<div class="li-chips">${d.chips.length ? '' : d.above?.(q) || ''}${l.join('')}</div>`;
 }

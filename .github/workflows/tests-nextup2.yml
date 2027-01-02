@@ -218,3 +218,6 @@ jobs:
       - name: "Next Up 2: Coalitions, a coalition’s page and its update (R-451)"
         if: ${{ !cancelled() && matrix.shard == 8 }}
         run: python3 tests/nextup2_coalitions.py http://127.0.0.1:8833
+      - name: "Next Up 2: every page opens with one's own bills, and My views (R-451)"
+        if: ${{ !cancelled() && matrix.shard == 8 }}
+        run: python3 tests/nextup2_whose.py http://127.0.0.1:8833
