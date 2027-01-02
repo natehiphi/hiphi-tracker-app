@@ -115,11 +115,11 @@ def talk_next(p):
 @test
 def could_not_read(p):
     """live: talks that cannot be read are said to be so, with Try again, and never as if there were none"""
-    def setup(rec): b = L.fresh(rec); b['stage'] = 'second'; return b
+    def setup(rec): return next(b for b in rec.data['bills'] if b['bill_number'] == 'HB2121')
     def no(pg): pg.route('**/rest/v1/legislator_notes*', lambda r: r.fulfill(status=500, content_type='application/json', body='{"message":"no answer"}') if r.request.method == 'GET' else r.fallback())
-    t = L.Page(p, setup=setup, march=True, before=no); c = 'HLT'; k = next(m['legislator_id'] for m in t.rec.data['committee_members'] if m['committee'] == c and m['role'] == 'chair'); n = t.pg.evaluate("async () => { const V = await import('/nextup2/decides.js'); return window.__nextup.M.bills().find(b => V.has(b.number)).number; }")
-    for at, where in ((f'#legislator/{k}', '#v-legislator'), (f'#committee/{c}', '#v-committee'), (f'#bill/{n.replace(" ", "")}/decides', '#v-bill')):
-        t.pg.evaluate("h => window.__nextup.APP.to(h)", at)
+    t = L.Page(p, setup=setup, march=True); no(t.pg); c = 'HLT'; k = next(m['legislator_id'] for m in t.rec.data['committee_members'] if m['committee'] == c and m['role'] == 'chair'); n = L.key(t.x)
+    for at, where in ((f'#legislator/{k}/talks', '#v-legislator'), (f'#committee/{c}', '#v-committee'), (f'#bill/{n.replace(" ", "")}/decides', '#v-bill')):
+        t.pg.evaluate("h => { location.hash = h; }", at)
         try: t.pg.wait_for_function("w => /could not be read just now/.test(document.querySelector(w)?.innerText || '')", arg=where, timeout=20000)
         except Exception: pass
         s = t.text(where); ok('The talks could not be read just now. Try again' in s, f'{where}: said, with Try again', s[:400]); ok('Nobody has written down a talk' not in s and 'No talks yet' not in s, f'{where}: and not as if there were none', s[:400])
@@ -133,6 +133,24 @@ def point_taken_off(p):
         b = next(b for b in rec.data['bills'] if b['bill_number'] == 'HB2121'); b['talking_points'] = ['First sample point', 'Second sample point']; L.plain(rec)
         rec.data['public_changes'] = [{'id': str(uuid.uuid4()), 'kind': 'bill', 'target_id': b['id'], 'status': 'waiting', 'fields': {'talking_points': ['First sample point']}, 'before': {'talking_points': ['First sample point', 'Second sample point']}, 'proposed_by': rec.me['id'], 'proposed_at': L.after(hours=-1), 'decided_by': None, 'decided_at': None, 'note': None}]; return b
     t = L.Page(p, setup=setup, march=True); t.bill('HB 2121', 'points'); l = t.pg.evaluate(f"() => [...document.querySelectorAll('#v-bill .p-pt')].map(e => {flat})"); ok(len(l) == 2 and 'You took this off.' in l[1] and 'Take it back' in l[1] and 'took' not in l[0], 'the note stands at the point', l); ok('Somebody took one off' not in t.text('#v-bill'), 'and the general line is gone'); t.b.close()
+
+@test
+def who_answered(p):
+    """two chairs, one has answered: "Write down their answer" asks for the other one only"""
+    t = Practice(p, '', who='NT'); x = t.js("() => { const M = window.__nextup.M, b = M.bills().find(b => M.chairsOf(b).length === 2 && !M.hearingsOf(b.number).length && M.state().jobs.some(j => j.b === b && j.kind === 'ask' && !j.done) && !M.chairsOf(b).some(i => M.wordOf(b, i))); return [b.number, ...M.chairsOf(b)]; }"); t.go(x[0]); t.js("([n, a]) => window.__nextup.APP.verbs.heard(n, `${a}|will_schedule`)", x); t.till(f"window.__nextup.M.wordOf(window.__nextup.M.bill('{x[0]}'), '{x[1]}') === 'will_schedule'", 'one promised'); t.rest()
+    b = t.pg.locator(f'.p-promise [data-key="ans:{x[0]}"]:visible').first
+    if b.get_attribute('aria-expanded') != 'true': b.click()
+    t.till("document.querySelector('.p-answer')", 'the choice'); l = t.js("() => [...document.querySelectorAll('.p-answer')].filter(e => e.offsetParent).map(e => e.getAttribute('aria-label'))"); o = t.js("i => window.__nextup.M.legislator(i).name", x[2]); ok(len(l) == 1 and o in l[0], 'only who has not answered', [l, o]); t.done('who answered')
+
+@test
+def ahead_says(p):
+    """live: an ask whose time to post a notice has passed is due today in Ahead too; and on opening day Ahead says why nothing has to get a hearing yet"""
+    import datetime
+    t = L.Page(p, on=datetime.datetime(2026, 3, 18, 19, 0), at='#ahead?who=all'); n = t.pg.evaluate("() => window.__nextup.M.asks('all').filter(x => x.passed && !x.done).map(x => x.bill.number)"); ok(n, 'the day before a deadline, asks are past the notice'); s = t.text('#v-ahead'); ok('Ask today: the time to post a notice has passed' in s and 'By end of day tomorrow' not in s, 'Ahead: ask today', s[:500]); t.b.close()
+    def new(rec):
+        rec.data['hearings'][:] = []
+        for b in rec.data['bills']: b.update(stage='introduced', committee=None, referrals=[], origin_stops=0, second_stops=0, died_at_stage=None, died_deadline=None, last_action='Introduced and Pass First Reading.', last_action_date='2026-01-21')
+    t = L.Page(p, setup=new, on=datetime.datetime(2026, 1, 21, 19, 0), at='#ahead?who=all'); s = t.text('#v-ahead h1'); ok('not with a committee yet' in s and 'The next deadline is' in s, 'opening day: why, and the next deadline', s); t.b.close()
 
 if __name__ == '__main__':
     with sync_playwright() as p:
