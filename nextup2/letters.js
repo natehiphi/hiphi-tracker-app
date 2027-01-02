@@ -10,6 +10,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as L from './links.js';
 import { LIST } from './list.js';
+import * as W from './whose.js';
 
 const { esc, does, line } = K, nb = s => `<span class="nb">${s}</span>`, me = () => M.me(), split = v => String(v || '').split(',').filter(Boolean), year = () => M.state().year;
 const STATE = { write: 'write', position: 'write', assign: 'write', fix: 'fix', approve: 'approve', second: 'second', file: 'file', late: 'file', check: 'check' };
@@ -23,15 +24,15 @@ const older = () => { if (!DEMO) FETCH.ask('letters:hearings', () => DB.loadDraf
 function missedOf(b) {
   const l = M.wentWithout(b.number), ds = S.drafts?.[b.id] || [], has = new Set(l.map(x => x.row.id)), of = x => ds.find(d => !/^(cancelled|filed)$/.test(d.status) && (d.hearing_id === x.row.id || d.committee === x.code));
   const old = DEMO || b.year !== year() ? [] : ds.filter(d => !/^(cancelled|filed)$/.test(d.status) && !d.approved_at && d.hearing_id && S.draftHearings?.[d.hearing_id]).map(d => [d, draftHearing(d)]).filter(([, h]) => h && h.status !== 'cancelled' && M.toT(h.scheduled_at) <= M.now() && !has.has(h.id)).map(([, h]) => ({ at: M.toT(h.scheduled_at), row: h, code: h.committee }));
-  return [...l, ...old].map(x => { const d = of(x); return { key: `m:${x.row.id}`, bill: b.number, b, st: 'missed', t: x.at, code: x.code, who: b.leads, year: String(b.year), mine: M.isLead(b) || !!d && [d.submitted_by, d.approved_by].includes(M.idOf(me())), d }; })
-    .concat(M.unsaid(b.number).map(j => ({ key: `u:${j.id}`, bill: b.number, b, st: 'missed', unsaid: true, t: j.start ?? 0, code: j.code, who: b.leads, year: String(b.year), mine: M.isLead(b) })));
+  return [...l, ...old].map(x => { const d = of(x); return { key: `m:${x.row.id}`, bill: b.number, b, st: 'missed', t: x.at, code: x.code, who: b.leads, year: String(b.year), mine: M.yoursBill(b) || !!d && [d.submitted_by, d.approved_by].includes(M.idOf(me())), d }; })
+    .concat(M.unsaid(b.number).map(j => ({ key: `u:${j.id}`, bill: b.number, b, st: 'missed', unsaid: true, t: j.start ?? 0, code: j.code, who: b.leads, year: String(b.year), mine: M.yoursBill(b) })));
 }
 // Begun before there is a hearing: not due, so it is in no number, but it stood in no list either (round 2). The tracker itself has no place for it yet, so it is there in the practice copy only.
 const earlyOf = b => b.early ? [{ key: `e:${b.id}`, bill: b.number, b, st: 'early', t: 9e8, code: [].concat(M.nextStop(b) || b.at).join('/'), who: [me()], year: String(b.year), mine: true }] : [];
 function all() {
   const mine = new Set(M.letters('mine').map(r => r.job.id));
   return [...M.letters('all').map(({ job: j, bill, who, h, by }) => ({ key: `j:${j.id}`, bill, b: j.b, job: j, st: STATE[j.kind], t: j.kind === 'check' ? j.start : by, code: j.code || h?.by.join('/') || j.b.at.join('/'), who: j.kind === 'assign' ? [] : [...(M.has(j) ? [me()] : []), ...M.others(j)], holder: M.has(j) ? 'You' : who || 'No lead', year: String(year()), mine: mine.has(j.id) })),
-    ...M.bills().flatMap(b => [...b.past.map(p => ({ key: `p:${p.draft.id}`, bill: b.number, b, past: p, st: 'filed', t: p.t, code: p[0], who: [p[2]].filter(Boolean), filer: p.filer, year: String(p[1]), mine: M.isLead(b) || p[2] === me() || p.filer === me() })), ...missedOf(b), ...earlyOf(b)])];
+    ...M.bills().flatMap(b => [...b.past.map(p => ({ key: `p:${p.draft.id}`, bill: b.number, b, past: p, st: 'filed', t: p.t, code: p[0], who: [p[2]].filter(Boolean), filer: p.filer, year: String(p[1]), mine: M.yoursBill(b) || p[2] === me() || p.filer === me() })), ...missedOf(b), ...earlyOf(b)])];
 }
 const you = p => p === me() ? 'You' : p, names = r => open(r) ? r.job.kind === 'assign' ? 'Nobody yet' : r.holder : r.who.length ? M.list(r.who.map(you).sort((a, b) => (b === 'You') - (a === 'You'))) : r.st === 'missed' ? 'No lead' : '';
 const codes = r => split(String(r.code || '').replace(/\//g, ',')), place = r => M.stopName(codes(r)) || '';      // a row names the first of several committees and counts the rest; beside the list and in a sheet they all stand
@@ -68,7 +69,7 @@ const heard = (q, n) => `${n || 'No'} ${n === 1 ? 'hearing' : 'hearings'} on ${q
 const none = q => {
   const team = q.who === 'me' ? LIST.rows('bills/testimony', { ...q, who: 'all' }).length : 0, see = team === 1 ? 'See the one of everyone’s' : `See the ${team} of everyone’s`;
   if (narrowed(q)) return team ? [`No testimony of yours ${q.words ? `has “${q.words}” in it` : 'is like that'}.`, see, ['li-who', 'all']] : [q.words ? `No testimony has “${q.words}” in it.` : 'No testimony is like that.', 'Take the filters off', ['li-clear']];
-  if (team) return ['No testimony waits for you.', see, ['li-who', 'all']];
+  if (team) return W.any() ? ['There is no testimony on your bills yet.', see, ['li-who', 'all']] : W.nothing('testimony');
   return M.bills().some(b => b.past.length) ? [`No testimony has been written in ${year()} yet.`, 'Show earlier sessions', ['to', '#bills/testimony?who=all&also=last']] : ['No testimony has been filed yet.', 'See the bills with a hearing', ['to', '#bills?who=all&hearing=have']];
 };
 const REST = [['missed', n => `Show ${n} ${n === 1 ? 'hearing' : 'hearings'} with none from us`], ['last', n => `Show ${n} of earlier sessions`]];

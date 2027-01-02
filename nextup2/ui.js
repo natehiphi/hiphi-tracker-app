@@ -93,8 +93,8 @@ APP.verbs['u-pick'] = (k, v, el) => {
 };
 
 // ---------- small ones ----------
-/** empty('No food bill has a hearing yet.', 'See the 15 that need one', press) */
-export const empty = (say, label, press) => `<div class="u-empty"><p>${esc(say)}</p>${label && press ? `<button type="button" class="btn second small" ${does(...press)}>${esc(label)}${line('next', 24)}</button>` : ''}</div>`;
+/** empty('No food bill has a hearing yet.', 'See the 15 that need one', press), and a second way on where one is not enough: its words and its press */
+export const empty = (say, label, press, other, press2) => `<div class="u-empty"><p>${esc(say)}</p>${[[label, press], [other, press2]].map(([w, p]) => w && p ? `<button type="button" class="btn second small" ${does(...p)}>${esc(w)}${line('next', 24)}</button>` : '').join('')}</div>`;
 /** nudge(j, 'Patti'): the button, or who has reminded them and when, for everybody */
 export const nudge = (j, p, named) => { const r = j.reminded?.[p]; return r && C.nudged?.(j, p) ? `<span class="u-nudged">${K.tickOn ? K.tickOn(22) : ''}Nudged ${esc(M.dayOf(r.at) ? M.when(r.at) : M.time(r.at).replace(/ [AP]M$/, ''))} by ${esc(r.mine ? 'you' : r.by)}</span>` : `<button type="button" class="btn second small u-small" ${does('leaf', 'nudge', `${j.id}|${p}`)} aria-label="Nudge ${esc(p)}"><span>Nudge${named ? `<span class="nudge-name"> ${esc(p)}</span>` : ''}</span></button>`; };
 

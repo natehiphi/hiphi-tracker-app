@@ -109,7 +109,7 @@
 @media (max-width:999px){
   .li-main{padding:0 16px var(--s7);overflow-x:hidden}.u-bar-on #undo:not(.stay){bottom:calc(var(--foot) + 72px)}
   .li .li-head h1.d{font-size:27px;margin:var(--s3) 0 var(--s3)}
-  .li-tops .u-tops{margin-inline:-16px;padding-inline:16px;margin-bottom:var(--s2)}.li-row{gap:var(--s2)}.li-who{margin-left:0;gap:16px;align-self:center}.li-who button{height:44px}.li-do{gap:var(--s2);align-self:center}
+  .li-tops .u-tops{margin-inline:-16px;padding-inline:16px;margin-bottom:var(--s2)}.li-row{gap:var(--s2)}.li-who{margin-left:0;gap:16px;align-self:center}.li-none{padding-inline:16px}.li-who button{height:44px}.li-do{gap:var(--s2);align-self:center}
   .li-chips{gap:6px;margin-bottom:var(--s3)}.li-chip{padding:0 11px 0 9px;gap:6px;letter-spacing:-.005em}.li-gap{margin-left:0}
   @media (max-width:380px){.li-chips{gap:5px}.li-chip{font-size:15px;padding:0 9px 0 8px;gap:5px}}
   .li-t{margin:0 -16px}

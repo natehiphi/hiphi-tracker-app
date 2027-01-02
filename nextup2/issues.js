@@ -4,6 +4,7 @@ import * as M from './m.js';
 import * as A from './act.js';
 import * as C from './count.js';
 import * as W from './issuework.js';
+import { nothing } from './whose.js';
 import * as U from './ui.js';
 import { suggestIssue } from '../staff6/suggest_issue.js';
 import { S } from '../staff6/data.js';
@@ -56,7 +57,7 @@ LIST.define('bills/issues', {
   open: r => ['to', `#issue/${r.slug}`],
   beside: r => { const s = M.issueStands(r.bills, { over: M.ended() }), l = r.up.slice().sort((a, b) => nextCol().sort(a)[0] - nextCol().sort(b)[0]); return `<h2>${esc(r.name)}</h2><p>${esc(s.long)}.</p>${l.length ? `<ul class="iss-beside">${l.slice(0, 6).map(b => `<li><a href="#bill/${esc(b.number.replace(' ', ''))}" ${does('to', `#bill/${b.number.replace(' ', '')}`)}><b>${esc(b.name)}</b>, ${nb(esc(b.number))}</a><span>${nextCol().cell(b)}</span></li>`).join('')}</ul>${l.length > 6 ? `<p>and ${l.length - 6} more</p>` : ''}` : ''}<dl><dt>Owner</dt><dd>${esc(owner(r))}</dd><dt>Position</dt><dd>${esc(W.posSays(r.i))}</dd></dl>${W.owns(r.i) || W.helps(r.i) ? '' : `<p><button type="button" class="btn second small" aria-pressed="${W.follows(r.i)}" ${does('issue-follow', r.slug)}>${W.follows(r.i) ? `${line('tick', 20, 3.4)}Following` : 'Follow'}</button></p>`}`; },
   more: [{ say: 'New issue', press: ['leaf', 'issue-new'] }],
-  none: q => { const other = Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)); return q.risk ? ['No issue here has a bill at risk today.', 'See the ones that need a hearing', ['to', `#bills/issues?who=${q.who || 'all'}&hearing=need`]] : other ? ['No issue is like that.', 'Take the filters off', ['li-clear']] : q.who === 'me' ? ['You own no issue, and follow none.', 'See everyone’s', ['to', '#bills/issues?who=all']] : ['There is no issue yet.', 'Start the first one', ['leaf', 'issue-new']]; },
+  none: q => { const other = Object.keys(q).some(k => !/^(who|sort|group|cols|open)$/.test(k)); return q.risk ? ['No issue here has a bill at risk today.', 'See the ones that need a hearing', ['to', `#bills/issues?who=${q.who || 'all'}&hearing=need`]] : other ? ['No issue is like that.', 'Take the filters off', ['li-clear']] : q.who === 'me' ? nothing('issues', 'You own or follow no issue, and none has a bill of yours.') : ['There is no issue yet.', 'Start the first one', ['leaf', 'issue-new']]; },
   sheet: [['Issue', r => r.name], ['What comes next', r => nextSay(r).replace(/<[^>]*>/g, '')], ['Bills alive', r => r.up.map(b => b.number).join(', ')], ['Bills this year', r => String(r.bills.length)], ['Owner', r => W.owner(r.i)], ['Position', r => W.posSays(r.i)], ['Topic', r => topicOf(r.i.category)]],
 });
 

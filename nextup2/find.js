@@ -35,13 +35,14 @@ const PLACES = [
   ['coalitions', 'Coalitions', () => '', 'coalitions coalition partners groups campaigns'],
   ['supporters', 'Supporters', () => 'For admins', 'supporters supporter contacts people public', () => !!APP.views.supporters?.top],
   ['me/messages', 'Messages', () => 'What teammates wrote to you', 'messages message inbox updates unread read'],
+  ['views', 'My views', () => 'What each page opens with', 'my views view default start opens open with first yours everyone everybody team wide change pages settings'],
   ['colours', 'Colors', () => 'Choose your own', 'colours colors colour color palette theme look'], ['start', 'Getting started', () => 'The first steps, ticked by themselves', 'getting started new first steps checklist', () => !!KIT.starting?.()],
   ['me/help', 'Help and keys', () => 'How do I, and the keys', 'help how do keys keyboard shortcuts questions change text size font bigger larger zoom'],
   ['me', 'Your name', () => 'Away, alerts, help, sign out', 'me account profile away vacation sign out log out practice copy more'],
   ['setup', 'Setup', () => 'For admins', 'setup settings admin accounts configuration connections', () => M.admin()],
   ['bills', 'Which bills need a hearing', () => '', 'status bills need hearing cleared deadline lateral decking'],
 ];
-const SETTINGS = /^(me|me\/alerts|me\/help|colours|setup)$/;
+const SETTINGS = /^(me|me\/alerts|me\/help|views|colours|setup)$/;
 const allOf = () => 'Senate and House, and where they stand';      // no number: a seat with two people on file would make it wrong
 const placeRow = p => ({ type: 'place', id: p[0], title: p[1], sub: p[2]() });
 export const place = id => { const p = PLACES.find(x => x[0] === id && (!x[4] || x[4]())); return p ? placeRow(p) : null; };

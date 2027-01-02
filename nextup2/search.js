@@ -12,7 +12,7 @@ import * as F from './fetched.js';
 import { write } from './links.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
-const LEAF = { other: 'other', sort: 'sort', help: 'help', colours: 'colours', start: 'start' }, SHOWN = 40;      // SHOWN: under one of the words on top
+const LEAF = { other: 'other', sort: 'sort', help: 'help', colours: 'colours', start: 'start', views: 'my-views' }, SHOWN = 40;      // SHOWN: under one of the words on top
 const small = () => APP.phone.matches, onPage = () => small() && APP.at.v === 'find';
 let wrap, box, list, found = [], at = -1, opened = false, quiet = false, told = 0, came = null, words = [], tab = '';      // tab: the one kind that is shown, '' for all
 // Bills that are not on our list arrive after the rest. asked: the words they were asked for; rows: what came back (null: on its way).

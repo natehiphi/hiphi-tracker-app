@@ -11,6 +11,7 @@ import * as L from './links.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
+import * as W from './whose.js';
 import { mine as own, saveMine } from './keep.js';
 import { outcome } from './road.js';
 import { happened, MANY } from './happened.js';
@@ -37,7 +38,7 @@ const inWords = w => w === 0 ? (isWeekend() ? 'in the coming week' : 'this week'
 // Ours is a bill we do more than monitor. One we monitor, or have not chosen a position on, is left to the last line of the page, unless somebody goes there or has to choose (bill-43).
 const jobsOf = LIST.per(() => { const m = new Map(); M.state().jobs.forEach(j => (m.get(j.bill) || m.set(j.bill, []).get(j.bill)).push(j)); return m; }), choosing = n => (jobsOf().get(n) || []).find(j => j.kind === 'position' && !j.done);
 const oursIs = n => { const b = M.bill(n); return !!b && (b.position === 'm' ? b.past.length > 0 && at() < 0 : b.position != null || !!choosing(n) || M.mineToo(n)); };
-const yoursIs = n => { const b = M.bill(n); return !!b && (M.isLead(b) && b.position !== 'm' || M.follows(b) || M.mineToo(n) || at() < 0 && b.past.some(p => p.filer === M.me())); };
+const yoursIs = n => { const b = M.bill(n); return !!b && M.yoursBill(b) && (b.position !== 'm' || M.follows(b)); };
 const monitorOn = () => !!TWO.own('showMonitor');
 const everything = LIST.per(() => { const from = monday(at()), me = M.meId();
   return M.state().hearings.filter(h => M.dayOf(h.at) >= from && M.dayOf(h.at) < from + 7).map(h => { const all = h.bills.filter(n => M.bill(n)), ours = all.filter(oursIs), going = M.goingTo(h);
@@ -98,7 +99,7 @@ LIST.define('week', {
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(issuesOf(r).join(', ')), sort: r => issuesOf(r)[0] || '' },
   ],
   groups: () => ds().map((d, i) => ({ key: String(i), name: `${d.today ? 'Today, ' : ''}${d.name} ${d.n} ${d.month}`, test: r => r.day === i })),
-  filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...(e.go[0] || [])]; },
+  filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...e.go.flat()]; },
   foot: () => { const n = watched().length; return n ? `<button type="button" class="li-rest wk-watch" aria-expanded="${monitorOn()}" ${does('weekmonitor')}>${monitorOn() ? `Hide the ${count(n, 'hearing', 'hearings')} on bills we only monitor` : `Show ${n} more that nobody goes to, on bills we only monitor`}<i class="fi-chev"></i></button>` : ''; },
   sheet: [['Date', r => M.date(r.at)], ['Time', r => up(M.time(r.at))], ['Committee', r => r.h.by.map(c => M.committee(c).full).join(' and ')], ['Room', r => r.h.room || ''], ['Bills', r => billsOf(r).map(n => `${n} ${M.bill(n).name}`).join('; ')], ['Testimony', r => billsOf(r).map(n => { const l = letter(n, r.h); return l?.say ? `${n}: ${l.say}` : ''; }).filter(Boolean).join('; ')], ['Who goes', goes]],
 });
@@ -140,10 +141,10 @@ const gateSay = g => !g ? '' : /triple/.test(g.id) ? 'A bill sent to three commi
 // ---------- what is due, and what else happened ----------
 const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for second approval', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who leads it' };
 const unfolded = new Set(); let reading = '';
-const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.isLead(b) || M.follows(b) || b.past.some(p => p.filer === M.me()) : b.position !== 'm' || b.past.length > 0; }, fits = (n, x) => (!x.issue || some(x.issue, v => ofIssue(n, v))) && (!x.coalition || some(x.coalition, v => inCamp(n, v))) && (!x.chamber || M.bill(n).chamber === x.chamber);
+const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.yoursBill(b) : b.position !== 'm' || b.past.length > 0; }, fits = (n, x) => (!x.issue || some(x.issue, v => ofIssue(n, v))) && (!x.coalition || some(x.coalition, v => inCamp(n, v))) && (!x.chamber || M.bill(n).chamber === x.chamber);
 /** everything with a time by which it must be done, and on the days that have gone what came of our bills and what was filed */
 const dues = LIST.per(() => ({ v: (() => { const x = q(), w = at(), from = monday(w), who = x.who === 'me' && !x.coalition ? 'me' : 'all', cares = caresFor(who), me = M.me(), on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }), gone = w > 0 ? { list: [], state: '' } : happened(cares, from, w < 0 ? from + 7 : Math.min(0, from + 5)); reading = gone.state;
-  const own = w < 0 ? M.bills().filter(b => who === 'all' || M.isLead(b) || b.past.some(p => p.filer === me)).flatMap(b => b.past.filter(p => M.dayOf(p.t) >= from && M.dayOf(p.t) < from + 7 && (who === 'all' || p.filer === me || M.isLead(b))).map(p => ({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))) : M.week(who === 'me' ? 'mine' : 'all', w).filter(e => e.type === 'job' || e.type === 'capitol');
+  const own = w < 0 ? M.bills().filter(b => who === 'all' || M.yoursBill(b) || b.past.some(p => p.filer === me)).flatMap(b => b.past.filter(p => M.dayOf(p.t) >= from && M.dayOf(p.t) < from + 7 && (who === 'all' || p.filer === me || M.yoursBill(b))).map(p => ({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))) : M.week(who === 'me' ? 'mine' : 'all', w).filter(e => e.type === 'job' || e.type === 'capitol');
   return own.map(on).concat(gone.list.map(on)).filter(e => fits(e.bill, x)).sort((a, b) => a.at - b.at); })() }));
 /** what is due this week, for Ahead: n is the number on "What is due", so what is still to do; mine of them wait for you, and done are done already. The rest is with teammates, on bills you lead or follow. */
 export const dueThisWeek = who => { const l = M.week(who === 'me' ? 'mine' : 'all', 0).filter(e => e.type === 'job' || e.type === 'capitol'), done = l.filter(e => e.job?.done); return { n: l.length - done.length, done: done.length, mine: l.filter(e => e.job && !e.job.done && M.has(e.job)).length }; };
@@ -175,6 +176,7 @@ function due(e) {
 function nothing(x) {
   const w = at(), end = lastWeek().v, season = M.season(), h = M.hearings(), filtered = LIST.def('week').filters.some(f => x[f.key]), others = x.who === 'me' && !x.coalition ? LIST.rows('week', { ...x, who: 'all' }).filter(r => !r.watch).length : 0, go = [];
   if (filtered) return { say: 'No hearing is like that.', go: [['Take the filters off', ['li-clear']]] };
+  if (x.who === 'me' && !x.coalition && !W.any()) { const [say, ...ways] = W.nothing('week'); return { say, go: [ways.slice(0, 2), ways.slice(2)] }; }
   const next = h.find(y => weekend(y.at) > w && weekend(y.at) <= end && y.bills.some(n => M.bill(n) && (x.who === 'me' ? yoursIs(n) : oursIs(n))));
   if (next) go.push([`The next one is ${M.date(next.at)}`, ['weekto', String(weekend(next.at))]]); if (others) go.push([`See everyone’s ${others}`, ['li-who', 'all']]);
   if (season.over && !h.length) return { say: season.opens ? `No hearings are on the calendar. The session opens ${M.date(season.opens)}.` : 'No hearings are on the calendar. The session is over.', go };

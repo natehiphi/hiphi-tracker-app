@@ -5,7 +5,7 @@
 //     cols: [{ key, name, width, cell(r, phone), sort(r), phone?: 1|2, extra?, edit?(r) }],      name: words, or n => words; edit: a press, or the HTML of a menu; phone: on which of its two lines
 //     order: a column's key,                                                                     what it is sorted by when nobody has said
 //     groups(q): [{ key, name, test(r), press?, shared? }],                                     press: where its name leads; shared: a row stands in every such group that takes it
-//     start?: whose it opens on, whatever is there (without it: Yours when there is any);  offers?(who): whether this person has that choice of whose; silent?(who): its number is not known yet; counts?(r, q): which rows the number beside a choice counts (all); above?(q): html under the chips, or in their place where a list has none; change?: true, `edit` only after More, Change in the list
+//     offers?(who): whether this person has that choice of whose; silent?(who): its number is not known yet; counts?(r, q): which rows the number beside a choice counts (all); above?(q): html under the chips, or in their place where a list has none; change?: true, `edit` only after More, Change in the list
 //     groupings?: [[value, words]], chips: [{ say, q, wide? }] (wide: not on a phone), filters: [filter],
 //     open(r): press, beside?(r): html, openSay?(r): what the button to its page says, straight?(r): a press opens its page at once, pick?: [{ say, press }], more?: menu lines, foot?(q): html, none(q): [say, label, press], sheet?: [[heading, r => text]] }
 // q, all strings, is the address: who, sort (lead, or -lead), group, cols (the extra ones), open (the row beside), and one key for each filter.
@@ -16,6 +16,7 @@ import * as UI from './ui.js';
 import * as KEYS from './keys.js';
 import { mine as own, saveMine } from './keep.js';
 import * as F from './filter.js';
+import * as W from './whose.js';
 
 const { esc, does } = K, U = UI.U || UI, key = KEYS.key || KEYS.KEYS?.key;
 const FIRST = 40, STEP = 60, FILL = 300, AHEAD = 1400;      // rows drawn at once, then at a time; how many come by themselves; how near the end (px) the next ones are drawn
@@ -63,11 +64,12 @@ const memory = id => own().lists?.[id];
 export const keepable = (d, q, saved) => { const n = plainQ(q); if (saved) return n; (d.filters || []).forEach(f => { if (f.words === true || f.add) delete n[f.key]; }); return n; };
 /** the choices of whose this person has. Your coalitions: only for whoever helps one */
 const whoseOf = d => [...Object.keys(d.whose).filter(w => !d.offers || d.offers(w)), 'all'];
-const usual = id => { const d = def(id); return !d.whose ? {} : { who: d.start || whoseOf(d).find(w => w !== 'all' && base(d).some(F.test(d, { who: w }))) || 'all' }; };
+// Whose it is when no address says so: whose.js. What was filtered among everybody's goes with everybody's: of a list left that way only its look comes back.
+const usual = id => def(id).whose ? { who: W.now(id) } : {}, LOOK = ['group', 'cols', 'sort', 'as'], looks = q => Object.fromEntries(LOOK.filter(k => q[k]).map(k => [k, q[k]]));
 function current(id) {
-  const d = def(id), at = APP.at?.v === d.page ? APP.at.q : null; if (at && Object.keys(at).length) return d.whose && !whoseOf(d).includes(at.who) ? { ...at, who: 'all' } : { ...at };      // an address says exactly what is shown
+  const d = def(id), at = APP.at?.v === d.page ? APP.at.q : null; if (at && Object.keys(at).length) return !d.whose ? { ...at } : { ...at, who: !at.who ? W.now(id) : whoseOf(d).includes(at.who) ? at.who : 'all' };      // an address says exactly what is shown. One that does not say whose is like the page itself
   if (d.anew) return usual(id);      // Messages: a filter from yesterday would hide the one that is new
-  if (left.get(id)?.me !== M.me()) { const m = memory(id); left.set(id, { me: M.me(), q: m && Object.keys(m).length && (!d.whose || whoseOf(d).includes(m.who)) ? F.still(d, m) : usual(id) }); } return { ...left.get(id).q };
+  if (left.get(id)?.me !== M.me()) { const m = memory(id); left.set(id, { me: M.me(), q: m ? F.still(d, m) : {} }); } const q = left.get(id).q, u = usual(id); return q.who === u.who ? { ...q } : { ...looks(q), ...u };
 }
 export { current as q };
 /** change(id, q): the list as somebody has just asked for it. It is the address now, and how the list opens next time */
@@ -81,6 +83,7 @@ export const title = (id, q) => { const n = rows(id, q).length; return def(id).t
 
 // ---------- the head: whose, the title, the chips ----------
 const icon = '<i class="li-x" aria-hidden="true">×</i>', without = (d, q, ks) => { const n = { ...q }; ks.forEach(k => delete n[k]); return n; }, len = (id, q) => rows(id, q).length;
+const always = (id, d, q) => d.whose && !q.words ? W.always(id, q.who) : '';      // not while a name is looked for, which goes through everybody's
 const whoOf = (id, d, q) => { if (!d.whose) return ''; const l = whoseOf(d), on = l.includes(q.who) ? q.who : 'all', n = w => { if (d.silent?.(w)) return ''; const x = { ...plainQ(q), who: w }; return d.counts ? rows(id, x).filter(y => d.counts(y, x)).length : len(id, x); };
   if (phone() && l.length > 2) return `<div class="li-who">${U.menu(`li-who:${id}`, WHO[on], () => l.map(w => ({ say: WHO[w], now: String(n(w)), press: ['li-who', w] })), { small: true })}</div>`;      // three of them and Filter do not fit a phone side by side
   return `<div class="li-who" role="group" aria-label="Whose">${l.map(w => `<button type="button" ${does('li-who', w)} aria-pressed="${w === on}">${WHO[w] || esc(w)}${w === on || n(w) === '' ? '' : ` <em>${n(w)}</em>`}</button>`).join('')}</div>`; };
@@ -88,15 +91,16 @@ const buttons = (id, q) => { const on = sides.get(id) === 'filter' && !phone(); 
 function chips(id, d, q) {
   const quick = d.chips.map((c, i) => { const ks = Object.keys(c.q), on = ks.every(k => q[k] === c.q[k]); return { i, c, ks, on }; }), off = new Set(quick.filter(x => x.on).flatMap(x => x.ks)), mine = F.isList(id, q);
   const more = mine ? [] : F.chosen(id, q).filter(x => !off.has(x.key)), any = quick.some(x => x.on) || more.length || mine, saved = F.lists(id).filter(l => l.id === mine?.id || !phone()).slice(0, 3);
+  const bare = q.who === 'me' && !W.any() && !len(id, { who: 'me' });      // nothing to count for somebody with no bills: three noughts say less than none
   const one = x => `<button type="button" class="li-chip" ${does('li-chip', x.i)} aria-pressed="${x.on}">${esc(typeof x.c.say === 'function' ? x.c.say(q) : x.c.say)} <em>${len(id, { ...without(d, plainQ(q), x.ks), ...x.c.q })}</em>${x.on ? icon : ''}</button>`;
-  const l = [...quick.filter(x => x.on || !phone() || !any && !x.c.wide).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
+  const l = [...quick.filter(x => x.on || !bare && (!phone() || !any && !x.c.wide)).map(one), ...saved.map(l => `<button type="button" class="li-chip" ${does('fi-load', l.id)} aria-pressed="${l.id === mine?.id}">${esc(l.name)}${l.id === mine?.id ? icon : ''}</button>`),
     ...more.map((x, i) => `<button type="button" class="li-chip${i ? '' : ' li-gap'}" ${does('fi-set', x.key, x.value)} aria-pressed="true" aria-label="${esc(`${x.name}: ${x.say}. Take it off`)}">${esc(x.say)}${icon}</button>`), any && !mine && (more.length + off.size > 1) ? `<button type="button" class="li-clear" ${does('li-clear')}>Clear</button>` : ''].filter(Boolean);
   return `<div class="li-chips">${d.chips.length ? '' : d.above?.(q) || ''}${l.join('')}</div>`;
 }
 const tops = () => `<div class="li-tops">${U.tops() || ''}</div>`;
 const over = (d, q) => { const h = d.chips.length ? d.above?.(q) : ''; return h ? [`<div class="li-above">${h}</div>`] : []; };
-const head = (id, d, q) => phone() ? [tops(), `<div class="li-row">${whoOf(id, d, q) || '<span></span>'}${buttons(id, q)}</div>`, `<h1 class="d" id="li-title">${esc(title(id, q))}</h1>`, chips(id, d, q), ...over(d, q)]
-  : [`<div class="li-row">${tops()}${whoOf(id, d, q)}</div>`, `<h1 class="d" id="li-title">${esc(title(id, q))}</h1>`, `<div class="li-row">${chips(id, d, q)}${buttons(id, q)}</div>`, ...over(d, q)];
+const head = (id, d, q) => phone() ? [tops(), `<div class="li-row">${whoOf(id, d, q) || '<span></span>'}${buttons(id, q)}</div>`, ...(w => w ? [`<div class="whose-line">${w}</div>`] : [])(always(id, d, q)), `<h1 class="d" id="li-title">${esc(title(id, q))}</h1>`, chips(id, d, q), ...over(d, q)]
+  : [`<div class="li-row">${tops()}${always(id, d, q)}${whoOf(id, d, q)}</div>`, `<h1 class="d" id="li-title">${esc(title(id, q))}</h1>`, `<div class="li-row">${chips(id, d, q)}${buttons(id, q)}</div>`, ...over(d, q)];
 
 // ---------- the rows ----------
 const colsOf = (d, q) => { const x = String(q.cols || '').split(','); return d.cols.filter(c => !c.extra || x.includes(c.key)); };
@@ -203,7 +207,7 @@ Object.assign(APP.verbs, {
   'li-row': (k, _, el, ev) => { const id = now(), d = def(id); if (boxes.get(id).classList.contains('picking')) return APP.verbs['li-pick'](k, null, el, ev); !phone() && d.beside && !d.straight?.(base(d).find(r => d.key(r) === k)) && ev?.detail !== 0 && current(id).open !== k ? show(id, k) : to(id, k); },
   'li-open': k => to(now(), k), 'li-next': by => { const id = now(), k = step1(id, current(id).open, +by); if (k != null) { show(id, k); reach(boxes.get(id), k)?.scrollIntoView({ block: 'nearest' }); } },
   'li-side': what => side(now(), what), 'li-look': id => phone() ? APP.leaf('list', id) : side(id, 'look'),
-  'li-who': w => { const id = now(); change(id, { ...plainQ(current(id)), who: w }); }, 'li-clear': () => { const id = now(); change(id, F.bare(def(id), current(id))); F.again(id); },
+  'li-who': w => { const id = now(); W.look(id, w); change(id, { ...plainQ(current(id)), who: w }); }, 'li-clear': () => { const id = now(); change(id, F.bare(def(id), current(id))); F.again(id); },
   'li-chip': i => { const id = now(), d = def(id), q = plainQ(current(id)), c = d.chips[i], ks = Object.keys(c.q), on = ks.every(k => q[k] === c.q[k]); change(id, on ? without(d, q, ks) : { ...q, ...c.q }); F.again(id); },
   // Three presses on one name: up, down, and back to the usual order.
   'li-sort': k => { const id = now(), q = plainQ(current(id)); q.sort = q.sort === k ? `-${k}` : q.sort === `-${k}` ? '' : k; change(id, q); },

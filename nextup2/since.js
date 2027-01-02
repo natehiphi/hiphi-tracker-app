@@ -23,10 +23,10 @@ const whole = s => esc(s).replace(/e-cigarettes?/gi, x => `<i class="nb">${x}</i
 const moving = () => document.documentElement.dataset.moving === '1';
 const read = () => { try { const v = JSON.parse(box().getItem(key()) || 'null'); return v && typeof v === 'object' ? v : {}; } catch { return {}; } };
 const write = v => { if (moving()) return; try { box().setItem(key(), JSON.stringify(v)); } catch { /* a full or blocked store: kept for this visit only */ } };
-// Yours, or one you had work on at the last look: testimony somebody gave you stays your business when it goes away, though you neither lead nor follow the bill.
+// Yours, one you have work on or asked a chair about, or one you had work on at the last look: testimony somebody gave you stays your business when it goes away, though you neither lead nor follow the bill.
 let worked = new Set();
 const workedOn = work => new Set(Object.values(work || {}).filter(w => w.kind !== 'go').map(w => w.bill));      // going to a hearing is not work on its bill
-const cares = n => { const b = M.bill(n); return !!b && (M.yoursBill(b) || worked.has(n)); };
+const cares = n => { const b = M.bill(n); return !!b && (M.touches(b) || worked.has(n)); };
 // A hearing you said you are going to is yours to hear about too, whoever leads its bills: called off or moved, you must not drive there (R-440).
 const goes = h => M.goingTo(h).includes(M.meId());
 // ---------- the work that was yours ----------

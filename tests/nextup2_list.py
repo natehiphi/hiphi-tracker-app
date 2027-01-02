@@ -91,12 +91,12 @@ def muted(p):
 
 @test
 def address(p):
-    """an address opens exactly what it says; without one a list opens as it was left"""
-    t = Page(p); ok(t.title().startswith('Your 34 bills'), 'the first time: yours', t.title()); ok(t.js("() => document.querySelector('.li-who [data-a=all] em').textContent") == '75', 'and the number of everyone’s stands beside it')
+    """an address opens exactly what it says; without one a list opens as it was left, for as long as the visit lasts"""
+    t = Page(p); ok(t.title().startswith('Your 30 bills'), 'the first time: yours, the ones Kris leads (34 until R-451 counted those where Kris only has work)', t.title()); ok(t.js("() => document.querySelector('.li-who [data-a=all] em').textContent") == '75', 'and the number of everyone’s stands beside it')
     t.click('.li-who [data-a=all]'); t.chip('Need one').click(); t.wait(); ok(t.q() == {'who': 'all', 'hearing': 'need'}, 'what was chosen is the address', t.q()); h = t.js('() => location.hash'); l = t.keys()
     t.go('#week'); t.go('#bills'); ok(t.keys() == l, 'opened again without one: as it was left', t.title()); t.go('#week'); t.go('#bills?who=me&risk=1'); r = t.js("async () => { const C = await import('/nextup2/count.js'); return C.atRisk(C.ours('me')).length; }"); ok(len(t.keys()) == r > 0 and 'at risk' in t.title(), 'a link opens what it says', [r, t.title()])
-    t.go('#week'); t.go('#bills'); ok(t.keys() == l, 'and does not change how the list is left', t.title()); t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.wait(500); ok(t.keys() == l, 'it is still so after a reload', t.title())
-    t.b.close(); t = Page(p, at=h); ok(t.keys() == l, 'the same address in another browser: the same list'); t.go('#bills?hearing=need'); ok(len(t.keys()) == 49, 'an address that does not say whose is everyone’s', t.title()); t.done('address')
+    t.go('#week'); t.go('#bills'); ok(t.keys() == l, 'and does not change how the list is left', t.title()); t.pg.reload(); t.pg.wait_for_function("document.documentElement.dataset.ready === '1'"); t.wait(500); ok(t.title() == 'Your 30 bills', 'the next visit opens with yours, without what was filtered among everybody’s', t.title())
+    t.b.close(); t = Page(p, at=h); ok(t.keys() == l, 'the same address in another browser: the same list'); t.go('#bills?hearing=need'); ok(len(t.keys()) == t.n({'who': 'me', 'hearing': 'need'}) == 18, 'an address that does not say whose is yours, like the page itself', t.title()); t.done('address')
 
 @test
 def sorting_and_groups(p):
