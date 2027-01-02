@@ -20,3 +20,5 @@ header>nav>button svg{align-self:center}header>nav>button:is(:hover,[aria-expand
 .fd-page .mm-large{min-height:72px;padding:12px 20px 12px 14px;background:var(--field);border-radius:0 36px 36px 0}
 /* What moved, one's own: the way to everyone's stands right under whose it is, apart from the search */
 .leaf-body>.moved-team:first-child{margin:-24px 0 var(--s4)}
+/* a small laptop, and My Plan in the menu: the box keeps its one word, whole */
+@media (min-width:1000px) and (max-width:1100px){header .find input{padding-right:4px}}
