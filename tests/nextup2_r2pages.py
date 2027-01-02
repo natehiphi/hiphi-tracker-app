@@ -10,7 +10,10 @@ def test(f): T[f.__name__] = f; return f
 VIEW = 'main>.view:not([hidden])'
 def open_(t, h, needs): t.js('h => window.__nextup.APP.to(h)', h); t.till(needs, h)
 def leaf(t, id, arg, needs="!document.querySelector('#leaf').hidden"): t.js('([a, b]) => window.__nextup.APP.leaf(a, b)', [id, arg]); t.till(needs, id)
-def find(t, q): t.pg.fill('#find-box', q); t.till(f"document.querySelector('#find-box').value === {json.dumps(q)} && document.querySelectorAll('#find-opts [role=option]').length > 0", q); return t.text('#find-opts')
+def find(t, q):
+    # emptied first: the answers to the words before were read as the answers to these
+    t.pg.fill('#find-box', ''); t.till("!document.querySelector('#find-opts:not(.start) [role=option]')", 'the box empty'); t.pg.fill('#find-box', q);
+    t.till(f"document.querySelector('#find-box').value === {json.dumps(q)} && document.querySelectorAll('#find-opts [role=option]').length > 0", q); return t.text('#find-opts')
 flat = "e.innerText.replace(/\\s+/g, ' ').trim()"
 
 @test
@@ -42,7 +45,7 @@ def week_due(p):
 def find_words(p):
     """Find knows a plural, a question about a word, an address and a name; and what still moves stands before what has stopped"""
     t = Practice(p, '', who='NT'); ok('HB 2540' in find(t, 'masks') , 'masks finds the bill on masking', t.text('#find-opts')[:300])
-    for q in ('what is a hearing', 'hearing meaning'): find(t, q); s = t.js(f"() => {{ const e = document.querySelector('#find-opts [role=option]'); return {flat}; }}"); ok(s.startswith('Hearing') or 'Hearing' in s[:40], f'{q}: the word comes first', s)
+    for q, w in (('what is a hearing', 'Hearing'), ('what is testimony', 'Testimony')): find(t, q); s = t.js(f"() => {{ const e = document.querySelector('#find-opts [role=option]'); return {flat}; }}"); ok(s.startswith(w), f'{q}: the word comes first', s)
     s = find(t, 'Takayama'); ok(__import__('re').search(r'\d{3}-\d{4}', s), 'a laptop shows the phone number itself', s[:300])
     l = t.js("async () => { const F = await import('/nextup2/find.js'); return Object.keys(F); }"); s = find(t, 'fluoride'); ok(s, 'fluoride finds something', l)
     s = find(t, '1130 N Nimitz Hwy'); ok('who represents this address' in s, 'an address is looked up', s[:200]); t.pg.locator('#find-opts [role=option]', has_text='who represents this address').first.click()
@@ -77,7 +80,7 @@ def why_it_stays(p):
     for k, n in x.items():
         t.js("n => window.__nextup.APP.verbs['billmenu-stays'](n)", n); t.till(f"document.querySelector('#undo:not([hidden])')?.innerText.includes({json.dumps(n)})", k); s = t.text('#undo'); ok('Send none this time first, then' not in s and ('once its hearing' in s) == (k.endswith(' h') and 'is being written' not in s), f'{k}: when it can be done', s)
         if k.startswith('On the public'): ok('Ask ' in s, 'whom to ask about a public bill', s)
-        if 'is being written' in s: ok('Send none this time' in s and 'then it can go' in s, 'being written: what comes first', s)
+        if 'is being written' in s: ok('send none this time' in s and 'Then it can go' in s, 'being written: what comes first', s)
     n = t.js("() => window.__nextup.M.bills().find(b => b.stage === 'second' && b.position === 1).number"); t.go(n); m = t.menu(0); ok('Neutral, with comments' in ' '.join(m), 'Neutral says that it comes with comments', m); t.done('why it stays')
 
 @test
