@@ -94,7 +94,7 @@ LIST.define('bills/testimony', {
     { key: 'side', name: 'Position', width: 168, extra: true, cell: r => esc(M.POSITION[r.b.position]), sort: r => M.POSITION[r.b.position] },
     { key: 'issue', name: 'Issue', width: 230, extra: true, cell: r => esc(r.b.issues.map(i => i.name).join(', ')), sort: r => r.b.issues[0]?.name || null },
   ],
-  groups: q => q.words ? [] : groups(q), chips: [{ say: 'To write or fix', q: { state: 'write,fix' } }, { say: q => q.who === 'me' ? 'Waiting for approval' : 'To approve', q: { state: 'approve,second' } }, { say: 'To file', q: { state: 'file,check' } }, { say: 'Heard without us', q: { state: 'missed' }, wide: true }], filters,
+  groups: q => q.words ? [] : groups(q), chips: [{ say: 'To write or fix', q: { state: 'write,fix' } }, { say: q => q.who === 'me' ? APP.phone.matches ? 'Waiting' : 'Waiting for approval' : 'To approve', q: { state: 'approve,second' } }, { say: 'To file', q: { state: 'file,check' } }, { say: 'Heard without us', q: { state: 'missed' }, wide: true }], filters,
   open: go, openSay: r => own(r) ? 'Open it in Next Up' : r.past ? 'Read it' : 'Open the bill’s testimony', straight: r => !!r.past, beside, none, foot,
   sheet: [['Bill', r => r.b.num], ['Name', r => r.b.name], ['Year', r => r.year], ['Where it stands', r => STATES.find(x => x[0] === r.st)[1]], ['Day', r => stands(r)[1] || ''], ['Who', r => open(r) ? names(r) : r.who.join(', ')], ['For', place], ['Position', r => M.POSITION[r.b.position]], ['Issues', r => r.b.issues.map(i => i.name).join(', ')]],
 });

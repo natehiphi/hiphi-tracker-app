@@ -194,7 +194,7 @@ export { sheet as export };
 const some = id => { const l = picks.get(id)?.size ? picked(id) : null; return l; }, ofThem = id => { const l = some(id); return l ? `the ${l.length} picked` : ''; };      // while some are picked, a copy or a file is of those
 const lines = id => { const d = def(id), q = current(id), c = d.cols.find(x => x.key === (q.sort || '').replace(/^-/, '')), p = ofThem(id);
   return [{ say: phone() ? 'Sort' : 'Sort and columns', now: c && typeof c.name === 'string' ? c.name : '', press: ['li-look', id] }, ...(d.pick ? [{ say: 'Pick several', press: ['li-several', id] }] : []), ...(d.change && !phone() ? [{ say: 'Change in the list', now: edits.has(id) ? 'On' : '', press: ['li-change', id] }] : []),
-    { say: p ? `Copy ${p}` : 'Copy for Sheets or Excel', press: ['li-copy', id] }, { say: p ? `Download ${p}` : 'Download a spreadsheet', press: ['li-file', id] }, ...(d.more || [])]; };
+    { say: p ? `Copy ${p}` : 'Copy for Sheets or Excel', press: ['li-copy', id] }, { say: p ? `Download ${p}` : 'Download a spreadsheet', press: ['li-file', id] }, ...(d.more || []), ...(x => x ? [{ say: 'Rename this list', press: ['fi-rename', x.id] }, { say: 'Remove this list', press: ['fi-drop', x.id] }] : [])(F.isList(id, q))]; };
 
 // ---------- what a press does ----------
 const run = p => p && APP.verbs[p[0]]?.(p[1], p[2]), to = (id, k) => { const d = def(id), r = base(d).find(x => d.key(x) === k); if (r) run(d.open(r)); }, show = (id, k) => { sides.delete(id); change(id, { ...current(id), open: k }); }, focus = (id, k) => { const e = reach(boxes.get(id), k); if (e) { e.querySelector('.li-go').focus({ preventScroll: true }); e.scrollIntoView({ block: 'nearest' }); } };

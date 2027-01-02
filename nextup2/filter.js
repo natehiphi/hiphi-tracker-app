@@ -104,7 +104,7 @@ Object.assign(APP.verbs, {
   'fi-save': id => { naming = id; open.delete(id); again(id); document.querySelector('.fi-form input')?.focus(); },
   'fi-load': k => { const id = LIST.now(), l = lists(id).find(x => String(x.id) === String(k)); if (l) go(id, isList(id, LIST.q(id))?.id === l.id ? { who: LIST.q(id).who } : still(LIST.def(id), l.q)); },      // a second press goes back to the usual list
   'fi-early': k => { const id = LIST.now(), x = (LIST.def(id).earlier?.() || []).find(l => String(l.id) === k); if (x) go(id, { ...x.q }); },
-  'fi-rename': k => { renaming = String(k); again(LIST.now()); const i = [...document.querySelectorAll('.fi-form input')].find(e => e.getClientRects().length); i?.focus(); i?.select(); },
+  'fi-rename': k => { const id = LIST.now(); if (LIST.sideOf(id) !== 'filter' && !APP.leafOpen) openIt(id); renaming = String(k); open.set(id, ':lists'); again(id); const i = [...document.querySelectorAll('.fi-form input')].find(e => e.getClientRects().length); i?.focus(); i?.select(); i?.closest('.fi-form')?.scrollIntoView({ block: 'nearest' }); },
   'fi-drop': async k => { const id = LIST.now(); await APP.change(() => D.dropList(k), { stay: true }); again(id); },
 });
 APP.saves?.('fi-drop');

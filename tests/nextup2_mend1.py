@@ -49,7 +49,7 @@ def approve_too_soon_says_so(p):
 def the_yellow_line(p):
     """The alarm names what is most urgent, for whoever runs the team too; the rest stands behind it"""
     for who in ('KR', 'NT'):
-        t = Copy(p, who); ok(t.text('#v-next-up .nx-yellow') == 'Patti: testimony for SB 3234, 30 minutes left', f'{who}: 30 minutes come before an hour', t.text('#v-next-up .nx-yellow')); t.pg.click('#v-next-up .nx-yellow'); s = t.leaf('Patti has SB 3234'); ok('Also behind' in s and 'SB 3076' in s, f'{who}: who else is behind', s[-300:])
+        t = Copy(p, who); ok(t.text('#v-next-up .nx-yellow') == 'Patti: testimony for SB 3234, 30 minutes left', f'{who}: 30 minutes come before an hour', t.text('#v-next-up .nx-yellow')); t.pg.click('#v-next-up .nx-yellow'); s = t.leaf('Patti has SB 3234'); ok('Also late' in s and 'SB 3076' in s, f'{who}: who else is behind', s[-300:])
         h = [r['height'] for r in t.js("() => [...document.querySelectorAll('#leaf .wy-do .btn')].map(e => { const r = e.getBoundingClientRect(); return { top: r.top, height: r.height }; })")]; y = t.js("() => [...document.querySelectorAll('#leaf .wy-do .btn')].map(e => Math.round(e.getBoundingClientRect().top + e.getBoundingClientRect().height / 2))"); ok(len(y) >= 2 and max(y) - min(y) <= 1, f'{who}: its buttons stand on one line', [y, h]); t.done(f'yellow, {who}')
 
 @test
@@ -91,7 +91,7 @@ def write_to_a_teammate(p):
 @test
 def colours_have_words(p):
     """no mark is told apart by its colour alone"""
-    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('behind' in s, 'behind in words', s)
+    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('1 late' in s, 'late in words', s)
     t.go('#week?who=all&due=1', '.wk-due1'); c = t.js("() => [...new Set([...document.querySelectorAll('.wk-due1')].map(e => getComputedStyle(e).getPropertyValue('--c').trim()))]"); ok(len(c) == 1, 'what is due: one quiet stripe', c); t.go('#ahead', '.ah-line'); c = t.js("() => [...new Set([...document.querySelectorAll('.ah-line')].map(e => getComputedStyle(e, '::before').backgroundColor))]"); ok(len(c) == 1, 'ahead: one quiet stripe', c); t.done('colours')
 
 @test

@@ -153,6 +153,18 @@ def asked_today(p):
     t = Copy(p, 'JM'); t.job('SB 11'); t.press(O + ' [data-do=finish]'); t.till("() => document.querySelector('#v-next-up .open[data-k=all]')"); t.calm(); s = t.text(O); ok('asked for SB 11 today, no answer yet' in s and 'stops Thu 19 March' in s, 'it says what is still open', s); t.press(O + ' [data-do=answer]'); t.pg.wait_for_selector('#leaf h1'); ok(True, 'and opens the answer'); t.done('asked')
     t = Copy(p, 'NT'); s = t.text('#v-next-up .nx-side'); ok('Ask for 10 hearings 3 by this day: ' in s and 'SB 2211' in s, 'whoever runs the team sees which hearings come next', s); t.shot('manager'); t.done('manager')
 
+@test
+def the_teams_day_on_a_phone(p):
+    """small: the words for late ran into the buttons, or past the edge"""
+    for who, w in (('KV', 390), ('LR', 360)):
+        t = Copy(p, who, (w, 844)); t.to('#picture/team', '.team-rows'); r = t.js("() => [...document.querySelectorAll('.team-rows li')].filter(l => { const g = document.createRange(), d = l.querySelector('.picture-do').getBoundingClientRect(); g.selectNodeContents(l.querySelector('.picture-what')); return [...g.getClientRects()].some(b => b.right > innerWidth || b.width > 1 && b.right > d.left + 1 && b.bottom > d.top + 2 && b.top < d.bottom - 2); }).map(l => l.innerText)"); ok(not r, f'{who} {w}: every word ends before the buttons', r); t.shot(f'team-{w}'); t.done(f'team {w}')
+
+@test
+def a_saved_list_open(p):
+    """small: renaming or removing it stood only at the foot of the filter"""
+    t = Copy(p); t.to('#bills?who=all&hearing=have', '.li-r'); mod(t.pg, 'nextup2/data2.js', "await m.saveList('bills', 'With a hearing', { who: 'all', hearing: 'have' }); APP.draw();"); t.press(f'{V} .li-do button', 'More'); s = t.text('#u-menu'); ok('Rename this list' in s and 'Remove this list' in s, 'both stand in More while it is open', s)
+    t.press('#u-menu button', 'Rename this list'); i = t.pg.locator(f'{V} .fi-form input').first; b = i.bounding_box(); ok(i.input_value() == 'With a hearing' and b and b['y'] < 860 and i.evaluate('e => e === document.activeElement'), 'Rename opens the box for its name, in sight, and the keyboard is in it', [i.input_value(), b]); t.done('saved list')
+
 # --- more checks are put in above this line ---
 with sync_playwright() as p:
     for n, f in T.items():

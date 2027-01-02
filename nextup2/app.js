@@ -93,7 +93,7 @@ APP.to = hash => { const u = under(hash); if (u) return APP.leaf(u.id); const x 
 let drawing = false;
 /** step: what opens beside a list is one step for Back, however many rows are opened there after it; closing it takes the step back (round 2: Back left the list) */
 APP.set = ({ line, q, step } = {}) => {
-  const beside = history.state?.beside && history.state.n === here; if (step === false && beside) return history.back(); if (step && !beside && !inLeaf()) { keep(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history.pushState({ n: here, beside: true }, '', location.hash); } catch (e) { /* fine without */ } }
+  const beside = history.state?.beside && history.state.n === here; if (step === false && beside) { keep(); const k = kept.get(here), b = kept.get(here - 1), row = document.activeElement?.closest?.('.li-r'); if (k && b) Object.assign(b, { y: k.y }, row ? { spot: k.spot } : {}); return history.back(); } if (step && !beside && !inLeaf()) { keep(); try { for (let i = here + 1; i <= top; i++) kept.delete(i); top = ++here; history.pushState({ n: here, beside: true }, '', location.hash); } catch (e) { /* fine without */ } }
   at = { ...at, line: line === undefined ? at.line : line || null, q: q === undefined ? at.q : L.clean(q) }; try { history.replaceState(history.state, '', write(at)); } catch (e) { /* fine without */ }
   if (!drawing) { APP.draw(); outside(); }      // from within a page's own drawing only the address changes
 };

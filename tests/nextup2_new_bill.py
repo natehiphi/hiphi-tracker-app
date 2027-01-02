@@ -83,8 +83,8 @@ def card_and_monitor(p):
 @test
 def change_on_the_card(p):
     t = sorter(p, setup_new); a, b = t.x; t.press('#leaf [data-do=newchange]', 500); t.press('#leaf [data-do=newothers]', 500); t.pg.fill('#leaf [data-newissue]', b['name']); t.pg.wait_for_timeout(600); s = t.text('#leaf')
-    ok(f"Lead: {first(t, 'KR')}, who has this issue" in s, 'another issue changes who would lead it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
-    ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == by(t.rec, 'KR')['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
+    ok('Lead: You' in s and f"{first(t, 'KR')}, who has this issue" in s, 'another issue leaves the lead as it was, and names who has the issue beside it', s[:700]); t.press('#leaf [data-do=sort][data-b=watch]', 1600); c = calls(t)
+    ok(len(c) == 1 and c[0]['p_issue'] == b['id'] and c[0]['p_lead'] == t.rec.me['id'] and c[0]['p_issue_via'] == 'changed', 'and that is what is saved', c); t.done('change on card')
 
 @test
 def no_guess_and_nobody(p):
