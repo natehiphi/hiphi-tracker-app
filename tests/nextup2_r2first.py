@@ -97,6 +97,20 @@ def two_tabs_one_box(p):
     for pg, words in ((t.pg, 'short note'), (two, 'a long careful message')): pg.evaluate("n => window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/messages')", n); pg.wait_for_selector(k); pg.fill(k, words)
     t.pg.click(f'{V} [data-do=tell]'); t.pg.wait_for_function("k => document.querySelector(k)?.value === ''", arg=k); two.reload(); two.wait_for_function(READY); two.evaluate("n => window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/messages')", n); two.wait_for_selector(k); ok(two.input_value(k) == 'a long careful message', 'they are there after a reload', two.input_value(k)); t.b.close()
 
+@test
+def on_paper(p):
+    """broken: upright, a list of bills printed names of one or two letters a line; an open panel printed its top twice and never its end"""
+    t = Copy(p); t.to('#bills?who=me', '.li-r'); t.pg.emulate_media(media='print'); t.js("() => { document.querySelector('.li-t').style.width = '700px'; }")
+    r = t.js("() => [...document.querySelectorAll('.li-r')].map(x => { const c = x.querySelector('.li-c'), b = c.querySelector('b'); return [c.getBoundingClientRect().width, c.scrollWidth - c.clientWidth, b.textContent, b.getClientRects().length]; })"); ok(len(r) > 20 and all(w > 280 and o <= 1 and n <= 2 for w, o, _, n in r) and any('Youth mental health app pilot' in x[2] for x in r), 'every name has the width, whole, in two lines at most', r[:4])
+    t.pg.emulate_media(media='screen'); t.to('#picture'); t.leaf('update', ''); t.pg.emulate_media(media='print')
+    r = t.js("() => { const l = document.querySelector('#leaf'), b = l.querySelector('.leaf-body'); return [getComputedStyle(l).position, getComputedStyle(b).overflowY, b.scrollHeight - b.clientHeight, getComputedStyle(document.querySelector('#page')).display, l.getBoundingClientRect().height]; }"); ok(r[:2] == ['static', 'visible'] and r[2] <= 1 and r[3] == 'none' and r[4] > 1000, 'an open panel stands in full, and the page behind it is left out', r); t.done('on paper')
+
+@test
+def a_stylesheet_that_does_not_come(p):
+    """a page without one of its stylesheets stood there as bare text, and said nothing"""
+    b = p.chromium.launch(); pg = b.new_page(); n = []; pg.route('**/nextup2/style.css*', lambda r: (n.append(1), r.abort())); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR'); pg.wait_for_selector('#bare'); ok('did not load' in pg.inner_text('body') and 'Try again' in pg.inner_text('body') and not pg.is_visible('#page') and len(n) == 2, 'asked for twice, then it says so', [pg.inner_text('body')[:200], n]); b.close()
+    b = p.chromium.launch(); pg = b.new_page(); n = []; pg.route('**/nextup2/style.css*', lambda r: (n.append(1), r.abort() if len(n) == 1 else r.fallback())); pg.goto(f'{BASE}/nextup2.html?demo=1&as=KR'); pg.wait_for_function(READY, timeout=60000); ok(len(n) == 2 and not pg.locator('#bare').count() and pg.evaluate("() => getComputedStyle(document.querySelector('header')).display") != 'block', 'lost once: fetched again, and nobody notices', n); b.close()
+
 # --- more checks are put in above this line ---
 with sync_playwright() as p:
     for n, f in T.items():
