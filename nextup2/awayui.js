@@ -106,6 +106,9 @@ export const backSay = () => on() && AW.isAway(S.me.id) ? '<p class="nx-awaysay"
 // Under a name to choose from: whoever is away is not free. Where a job is handed over, it says where it would really go (a tile is narrow: few words).
 export const tileSay = (p, lead) => { const r = on() && AW.awayOf(M.idOf(p)); if (!r) return ''; const to = !lead && r.to && !AW.isAway(r.to) ? (r.to === S.me.id ? 'you' : esc(name(r.to))) : ''; return `<span class="nx-gone">${to ? `Away, goes to ${to}` : `Away, back ${esc(onDay(r.until))}`}</span>`; };
 
+/** somebody with no job now, said of them: what can wait is theirs all the same, and "nothing to do now" read as free (round 2) */
+K.freeSay = p => { const id = M.idOf(p), n = M.state().jobs.filter(j => !j.done && j.soon && M.asking(j) && j.ids.includes(id)).length; return `nothing due now${n ? `, ${n} ${n > 1 ? 'hearings' : 'hearing'} to ask for` : ''}`; };
+
 // ---------- the form: a day, a name, what goes to whom, one press ----------
 let form = null;      // { p: whose, until, to, shown: the absence the page showed when it was opened (the real tracker's row) }
 // the days they can be back: working days of the next three weeks
@@ -180,7 +183,7 @@ export function section(p, margin) {
   const names = offered(p); if (form.to && !names.includes(form.to)) names.push(form.to);
   newDay();
   const pre = preview(p, form.until, form.to), opts = (l, v) => l.map(([k, t]) => `<option value="${k}"${k === v ? ' selected' : ''}>${esc(t)}</option>`).join('');
-  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is away`}"><label>${me ? 'I am away from now on, and back on' : `${esc(who)} is away from now on, and back on`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${(n => n ? K.few(n, 'job') : 'nothing to do now')(M.jobCount(name(id)))}`])], form.to)}</select></label>
+  return `<form class="nx-awaybox" onsubmit="return false" aria-label="${me ? 'I am away' : `${esc(who)} is away`}"><label>${me ? 'I am away from now on, and back on' : `${esc(who)} is away from now on, and back on`}<select data-away="until" id="away-until">${opts(days(), form.until)}</select></label><label>Who takes ${me ? 'your' : 'their'} work?<select data-away="to" id="away-to">${opts([['', 'Nobody in particular'], ...names.map(id => [id, `${id === S.me.id ? 'You' : name(id)}, ${(n => n ? K.few(n, 'job') : K.freeSay(name(id)))(M.jobCount(name(id)))}`])], form.to)}</select></label>
     <div class="nx-awaypre" role="status">${pre.length ? pre.map(x => `<p>${esc(x)}</p>`).join('') : `<p>Nothing is waiting for ${me ? 'you' : esc(who)} now.</p>`}${(t => t ? `<p>${esc(t)}</p>` : '')(hearingsSay(p, form.until, me ? 'you are' : 'they are'))}<p class="soft-say">${meanwhile(p, form.to)} ${me ? 'You keep' : `${esc(who)} keeps`} leading ${me ? 'your' : 'their'} bills.</p></div>
     <button type="button" class="btn main" ${does('away-set', p)}>${me ? 'I am away' : `${esc(who)} is away`}${K.line('tick')}</button><button type="button" class="nx-awaycancel" ${does('away-cancel')}>Cancel</button></form>`;
 }
@@ -201,7 +204,7 @@ const taken = (p, back) => async () => { try { await back(); } catch (x) { first
 APP.verbs['away-set'] = p => { if (form?.p !== p) return;
   if (newDay()) { redraw('away-until'); return APP.trouble({ plain: true, message: `A new day has begun, so the day ${p === S.me.id ? 'you are' : `${name(p)} is`} back is ${dayName(form.until)} now. Look at it, then press again.` }); }
   const { until, to, shown } = form, me = p === S.me.id;
-  return APP.change(async () => { const back = await AW.set(p, until, to, shown).catch(first(p)); form = null; return back && { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away, back ${onDay(until)}`, back: taken(p, back) }; }, { stay: true }); };
+  return APP.change(async () => { const back = await AW.set(p, until, to, shown).catch(first(p)); form = null; return back && { on: `away:${p}`, say: `${me ? 'You are' : `${name(p)} is`} away, back ${onDay(until)}`, back: taken(p, back) }; }, { stay: true }).then(e => { if (e) requestAnimationFrame(() => { const b = [...document.querySelectorAll('.nx-awaybox')].find(x => x.getClientRects().length); if (!b) return; b.tabIndex = -1; b.focus({ preventScroll: true }); b.scrollIntoView({ block: 'nearest' }); }); return e; }); };      // the answer stood above what a phone showed (round 2)
 APP.verbs['away-back'] = p => APP.change(async () => { const back = await AW.end(p).catch(first(p)); if (form?.p === p) form = null; return back && { on: `away:${p}`, say: p === S.me.id ? 'You are back' : `${name(p)} is back`, back: taken(p, back) }; }, { stay: true });
 
 // ---------- on Next Up: said once to whoever got work, and to whoever is back ----------

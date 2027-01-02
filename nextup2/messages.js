@@ -80,7 +80,8 @@ Object.assign(APP.verbs, {
   'ms-all': () => { const l = unread(); if (!l.length) return APP.tell('All of them are read already'); return APP.change(() => D.seen(l.flatMap(r => r.keys)), { stay: true, tell: true }); },
 });
 /** what is not read, in words for the menu under your name: as many as "Not read" on the page, and whose they are, because the mark on top counts only teammates */
-K.notRead = () => { const l = rows().filter(r => r.unread), n = l.length, t = l.filter(r => r.note).length; return !n ? 'All read' : `${n} not read${!t ? '' : t === n ? ', from the tracker' : `, ${t} of them from the tracker`}`; };
+K.notRead = () => { const all = rows(), l = all.filter(r => r.unread), n = l.length, t = l.filter(r => r.note).length, o = all.filter(r => r.open).length, wait = o ? `${o} not answered` : '';      // first what somebody waits for: once it was opened, nothing said so any more (round 2)
+  return !n ? wait || 'All read' : `${wait ? `${wait}, ` : ''}${n} not read${!t ? '' : t === n ? ', from the tracker' : `, ${t} of them from the tracker`}`; };
 // From the first page: the message itself. The mark on top says whose it is, so without a bill it opens a teammate's, never a note of the tracker's that came later. One that is not here any more stands on its bill.
 APP.verbs.word = n => { const r = n ? one(n) : rows().filter(x => x.unread).sort((a, b) => !!a.note - !!b.note || b.at - a.at)[0]; r ? APP.leaf('message', r.key) : n ? APP.open('bill', n) : APP.go('me/messages'); };
 ['ms-done', 'ms-undone', 'ms-unread', 'ms-all'].forEach(v => APP.saves(v));
