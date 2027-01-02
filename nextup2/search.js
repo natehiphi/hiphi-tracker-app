@@ -10,6 +10,7 @@ import { olderMessages } from './data2.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import * as F from './fetched.js';
 import { write } from './links.js';
+import { asPage } from './moremenu.js';
 
 const { esc } = K, $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const LEAF = { other: 'other', sort: 'sort', help: 'help', colours: 'colours', start: 'start' }, SHOWN = 40;      // SHOWN: under one of the words on top
@@ -39,7 +40,7 @@ function ask(q) {
   const seen = new Set(); r = r.filter(x => { const k = x.type + x.id + (x.key || '') + x.title; if (seen.has(k)) return false; seen.add(k); return true; });
   return r.filter(x => full(x, q)).concat(r.filter(x => !full(x, q)));                     // a committee named in full comes first
 }
-// Before a word is typed: where the five pages of People are, what was opened last, what can be done, and Help. The same on a laptop, under the box, and on a phone, as the page Find.
+// Before a word is typed: where the five pages of People are, what was opened last, what can be done, and Help. Under the box on a laptop; a phone has the page More instead.
 const PEOPLE = [['legislators', 'Legislators'], ['committees', 'Committees'], ['team', 'Team'], ['coalitions', 'Coalitions'], ['supporters', 'Supporters']], people = () => PEOPLE.filter(([v]) => v !== 'supporters' || APP.views.supporters?.top);
 const start = () => { const here = (id, title, press) => ({ type: 'act', id, title, press });
   return [['People', people().map(([k, w]) => here(k, w, ['go', k]))], ['Opened lately', APP.lately().slice(0, 3).map(x => here(x.hash, x.name, ['to', x.hash]))], ['Do', DO()],
@@ -195,8 +196,8 @@ export function mount(el) {
   APP.onDraw.push(() => { if (small() ? !onPage() : at0 === where()) { if (small() && opened) { box.value = ''; show(false); } return; } const left = !small() && at0?.startsWith('find?'); at0 = where(); if (APP.at.v !== 'find') { if (left) { box.value = ''; show(false); } return; } const q = APP.at.q.q || (held.n === step() ? held.q : ''); if (box.value.trim() !== q) { box.value = q; tab = ''; fetchOutside(); } if (q || small()) { show(true); draw(true); } if (!small()) box.focus({ preventScroll: true }); });
 }
 
-// Find as a page: on a phone, and on a laptop for whoever opens its address. What can be reached without typing stands under the box.
-APP.page('find', { of: 'people', name: () => 'Find', draw: () => `<h1 class="sr">Find</h1><div class="fd-page">${start().map(([name, l]) => `<section><h2>${esc(name)}</h2><ul>${l.map(x => `<li><button type="button" ${K.does(...x.press)}>${esc(x.title)}</button></li>`).join('')}</ul></section>`).join('')}</div>` });
+// Find as a page: on a phone, where the bar calls it More, and on a laptop for whoever opens its address. What can be reached without typing stands under the box (moremenu.js).
+APP.page('find', { of: 'people', name: () => small() ? 'More' : 'Find', draw: () => { const l = APP.lately().slice(0, 3); return `<h1 class="sr">${small() ? 'More' : 'Find'}</h1><div class="fd-page">${asPage()}${l.length ? `<section><h2>Opened lately</h2><ul>${l.map(x => `<li><button type="button" ${K.does('to', x.hash)}>${esc(x.name)}</button></li>`).join('')}</ul></section>` : ''}</div>`; } });
 
 // ---------- a bill we do not track: what the Capitol has on it (bills-7) ----------
 // Its page is billpage.js's; here is what stands under the name there. K.capitol(f) gives it, f the bill as it was read (fetched.js).

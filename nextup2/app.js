@@ -122,9 +122,9 @@ APP.draw = () => {
   const row = $('#tops'), html = $('.u-tops', s) ? '' : APP.topsHtml?.() || ''; if (row.innerHTML !== html) row.innerHTML = html; row.hidden = !html; owed = false; $('.u-tops [aria-current]', row)?.scrollIntoView?.({ block: 'nearest', inline: 'nearest' }); APP.onDraw.forEach(f => f());
 };
 // ---------- the menu ----------
-// Five words, one question each (SHAPE.md). On a phone the bar has Find in the place of People, which is reached through it. Setup and what is for one person stand under the name.
+// Five words, one question each (SHAPE.md), and More (moremenu.js), a way to everything else. On a phone the bar has More in the place of People, which is reached through it: the page #find. Setup and what is for one person stand under the name.
 // APP.under: panels for whoever may use them, { id, name, may, say, words }. Each puts itself in; they stand under the name, and the search finds them by the same list. at: its own address, #public, which a message links to.
-const places = () => $$('header>nav>a').filter(a => a.getClientRects().length);
+const places = () => $$('header>nav>:is(a,button)').filter(a => a.getClientRects().length);
 const markNav = () => { const p = $('header>nav>[href="#plan"]'); if (p) p.hidden = !hasPlan() || phone.matches;
   const of = info(at.v)?.of, is = of === 'people' && phone.matches ? 'find' : of;
   $$('header>nav>a').forEach(a => a.dataset.of === is ? a.setAttribute('aria-current', 'page') : a.removeAttribute('aria-current')); /^(me|setup)/.test(at.v) ? $('#me').setAttribute('aria-current', 'page') : $('#me').removeAttribute('aria-current'); };
@@ -133,7 +133,7 @@ APP.find = () => { APP.close(true); if (phone.matches && at.v !== 'find') return
 // A teammate named you on a bill: one mark beside your name, until you have read it.
 const drawWord = () => { const l = M.unread(), w = $('#word'), f = $('#find-box'); w.hidden = !l.length; w.innerHTML = l.length ? `${KIT.line('say', 28, 2.6)}<b>${l.length}</b>` : ''; w.setAttribute('aria-label', l.length ? `${l.length} ${l.length === 1 ? 'message' : 'messages'} for you, from ${KIT.esc(M.list([...new Set(l.map(t => t.who))]))}` : 'No messages');
   // A long name or a message leaves less room for the box: then it says one word, whole.
-  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 148 && !phone.matches ? 'Find' : 'Find a bill, a person or a page'; } };
+  if (f) { const c = getComputedStyle(f), room = f.clientWidth - parseFloat(c.paddingLeft) - parseFloat(c.paddingRight); f.placeholder = room > 0 && room < 212 && !phone.matches ? 'Find' : 'Find a bill, a person or a page'; } };
 APP.go = (v, job, sub) => {                                                                   // open a place, and in Next Up a certain job
   const was = rested(), key = v === 'people' ? 'legislators' : sub && info(`${v}/${sub}`) ? `${v}/${sub}` : v, x = L.PLACES.includes(key) ? read(`#${key}`) : NEXT(); if (job) { APP.openJob = job; A.open(job); }
   keep(); APP.close(true, true); const changed = x.v !== at.v; if (changed && !job) unpin(); turnTo(x); push();
@@ -302,7 +302,7 @@ const heldBack = el => {
 };
 // An approval that has just come up takes no press for a second, because nobody has read it yet. A press in that second is answered, or a quick person takes it for approved.
 // What only opens something is let through while the page rests; what would save is not, and the page says so (round 1: "Ask for a change" did nothing for a second, three times).
-const OPENS = /^(nx-change|nx-cancel|nx-read|nx-next|u-menu|leaf|changes|word|hush|close|back)$/;
+const OPENS = /^(nx-change|nx-cancel|nx-read|nx-next|u-menu|more|leaf|changes|word|hush|close|back)$/;
 APP.tooSoon = () => line('Not approved yet: it had just opened. Read it, then press again', { bad: true });
 const pressed = (ev, el) => {
   if (did?.told && /Press again (for|if|to)/.test($('#undo b')?.textContent || '')) $('#undo').hidden = true;      // the question is answered
@@ -360,7 +360,7 @@ document.addEventListener('keydown', ev => {
   const e = document.activeElement, all = 1e6, by = { PageDown: .9, PageUp: -.9, ' ': ev.shiftKey ? -.9 : .9, End: all, Home: -all, ArrowDown: .06, ArrowUp: -.06 }[ev.key]; if (!by || ev.defaultPrevented || ev.metaKey || ev.ctrlKey || ev.altKey || APP.menuOpen?.()) return;
   const free = !e || e === document.body, b = stack.length ? free || e.id === 'leaf-title' ? $('#leaf .leaf-body') : null : free || e.matches('header>nav>a, h1') && !(ev.key === ' ' && e.matches('button')) ? scroller() : null; if (!b || b.scrollHeight <= b.clientHeight + 1) return;
   ev.preventDefault(); b.scrollTop += Math.abs(by) === all ? by : b.clientHeight * by; });
-document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = places(), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; APP.go(n.getAttribute('href').slice(1)); n.focus(); });
+document.addEventListener('keydown', ev => { const d = { ArrowRight: 1, ArrowLeft: -1 }[ev.key], tabs = places(), i = tabs.indexOf(document.activeElement); if (!d || i < 0) return; ev.preventDefault(); const n = tabs[(i + d + tabs.length) % tabs.length]; if (n.hash) APP.go(n.getAttribute('href').slice(1)); n.focus(); });      // More has no page: it only gets the focus
 document.addEventListener('click', ev => { const a = ev.target.closest('header>nav>a'); if (a && !ev.metaKey && !ev.ctrlKey) { ev.preventDefault(); APP.go(a.getAttribute('href').slice(1)); } });
 // Back, Forward, or an address typed by hand. The step that is left is remembered first, while it is still on the screen.
 const travel = () => {
