@@ -146,9 +146,9 @@ def hand_over_keep(p):
 @test
 def coalition(p):
     def f(rec): quiet(rec); c = rec.data['campaigns'][0]; c.update(owner_id=None, slack_channel=None, keywords=['one', 'two']); return c
-    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody owns it' in s, 'a coalition nobody has stands out', s[:200]); name = f"{c['public_name']}, {c['name']}"; row(t, name); leaf(t, 'Words that find its bills'); pt = by(t.rec, 'PT')['id']
+    t = Page(p, setup=f); c = t.x; s = go(t, '#setup/records'); ok('Nobody owns it' in s, 'a coalition nobody has stands out', s[:200]); name = f"{c['public_name']}, {c['name']}"; row(t, name); leaf(t, 'Search words that bring'); pt = by(t.rec, 'PT')['id']
     t.pg.select_option('#leaf [data-key=owner]', pt); t.pg.fill('#leaf [data-key=words]', 'one, , three ,four'); t.pg.fill('#leaf [data-key=channel]', '#sample'); click(t, '#leaf .u-send'); told(t, 'is saved'); w = wrote(t, 'campaigns'); ok(w == [{'owner_id': pt, 'slack_channel': '#sample', 'keywords': ['one', 'three', 'four']}], 'a coalition: the three fields v6 sends', w)
-    undo(t); ok((c['owner_id'], c['slack_channel'], c['keywords']) == (None, None, ['one', 'two']), 'a coalition: Undo', c); no_save(t, 'campaigns'); row(t, name); leaf(t, 'Words that find its bills'); t.pg.fill('#leaf [data-key=words]', 'five'); click(t, '#leaf .u-send'); trouble(t)
+    undo(t); ok((c['owner_id'], c['slack_channel'], c['keywords']) == (None, None, ['one', 'two']), 'a coalition: Undo', c); no_save(t, 'campaigns'); row(t, name); leaf(t, 'Search words that bring'); t.pg.fill('#leaf [data-key=words]', 'five'); click(t, '#leaf .u-send'); trouble(t)
     ok(t.pg.input_value('#leaf [data-key=words]') == 'five' and t.pg.evaluate("async n => (await import('/staff6/data.js')).S.campaigns.find(c => c.name === n).keywords.join()", c['name']) == 'one,two', 'a coalition: a save that fails leaves the words in the box and the page as it was'); t.done('coalition', allow=OURS)
 
 def two_issues(rec):
@@ -198,6 +198,28 @@ def practice_numbers(p):
     pg.evaluate("location.hash = '#setup/team'"); pg.wait_for_function("() => /Signed in/.test(document.querySelector('#v-setup').innerText)"); names = pg.evaluate("() => [...document.querySelectorAll('#v-setup .s2-rows b')].map(e => e.innerText.replace(' (you)', ''))"); ok(sorted(names) == pg.evaluate("window.__nextup.M.people().sort()"), 'practice: everybody is called in Setup as everywhere else', names); b.close()
 
 @test
+def held_changes(p):
+    """round 2, the practice copy, one day and three people: a teammate's change stands beside the two samples, a line on the first page opens its change, and whoever wrote it reads the answer"""
+    b = p.chromium.launch(); pg = b.new_context(viewport={'width': 1440, 'height': 900}).new_page(); pg.set_default_timeout(20000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e))); lines = "() => [...document.querySelectorAll('#v-next-up .s2-waits b')].map(e => e.innerText)"
+    def as_(who, h='', see='#v-next-up h1'): pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{h}', wait_until='load'); pg.wait_for_function("document.documentElement.dataset.ready === '1'", timeout=30000); pg.wait_for_selector(see)
+    def until(n): pg.wait_for_function("n => document.querySelector('#v-next-up h1').innerText.startsWith(n + ' changes')", arg=str(n))
+    as_('KR'); n = pg.evaluate("() => { const { M } = window.__nextup; return M.bills().filter(b => b.raw.talking_points?.length > 2 && b.raw.is_public && b.stage !== 'stopped').at(-1).number; }"); said = pg.evaluate("async n => (await (await import('./nextup2/act.js')).dropOnBill(n, 1)).say", n); ok('waits for an admin' in said, 'held: Kris’s change waits', said)
+    as_('NT'); until(5); l = pg.evaluate(lines); ok(f'Talking points, {n}' in l and len([x for x in l if x.startswith(('Short name, ', 'Talking points, '))]) == 3, 'held: hers stands beside both of Kevin’s, none has gone', l); short, pts = next(x for x in l if x.startswith('Short name')), next(x for x in l if x.startswith('Talking points') and n not in x)
+    def press(words): pg.wait_for_timeout(700); pg.click(f'#v-next-up .s2-waits button:has(b:text-is("{words}"))'); pg.wait_for_function("w => { const l = document.querySelector('#leaf'); return !l.hidden && l.innerText.includes(w); }", arg=words); pg.wait_for_timeout(700)
+    press(pts); ok(pg.evaluate('window.__nextup.APP.at.v') == 'next-up', 'held: a line on the first page opens the change there, not Setup'); pg.fill('#leaf [data-key=why]', 'Keep the last one.'); pg.click('#leaf .u-send'); until(4); press(short); pg.click('#leaf [data-do=setup-yesgo]'); until(3); ok(pg.evaluate(lines)[1:] == [f'Talking points, {n}'], 'held: what is answered leaves the list, the rest stays', pg.evaluate(lines))
+    as_('KV', '#me/messages', '#v-me-messages .li-r'); s = ' '.join(pg.inner_text('#v-me-messages').split()); ok('Nate sent back your change: Keep the last one.' in s and pts.split(', ')[1] in s and 'Nate said yes to your change' in s, 'held: Kevin reads the reason, and the yes', s[:700])
+    as_('KR', '#me/messages', '#v-me-messages h1'); s = pg.inner_text('#v-me-messages'); ok('your change' not in s, 'held: nobody else gets it', s[:400]); as_('NT'); until(3); ok(len(pg.evaluate(lines)) == 2, 'held: what was answered is not made again', pg.evaluate(lines)); ok(not errs, 'held: no errors', errs); b.close()
+
+@test
+def keyboard(p):
+    """round 2: a line of Setup opened with the keyboard has the focus on its heading, also when what it shows is read a moment later, and the next Tab is inside it"""
+    t = Page(p, setup=quiet); t.pg.evaluate("location.hash = '#setup'"); t.pg.wait_for_selector('#v-setup .ln-row')
+    for k, name in (('team', 'Team accounts'), ('data', 'Personal data'), ('connect', 'Alerts and connections')):
+        t.pg.focus(f'#v-setup .ln-row[data-a={k}]'); t.pg.keyboard.press('Enter'); t.pg.wait_for_function("n => document.querySelector('#v-setup .ln-open h2')?.innerText === n", arg=name); t.pg.wait_for_timeout(900)
+        f = t.pg.evaluate("() => [document.activeElement.tagName, document.activeElement.innerText]"); t.pg.keyboard.press('Tab'); ok(f == ['H2', name] and t.pg.evaluate("() => !!document.activeElement.closest('#v-setup .ln-open')"), f'keyboard: {name} keeps the focus', [f, t.pg.evaluate("document.activeElement.outerHTML.slice(0, 120)")])
+    t.done('keyboard')
+
+@test
 def practice(p):
     for w, h, m in ((1440, 900, 32), (1024, 768, 32), (390, 844, 44), (360, 740, 44)):
         b = p.chromium.launch(); c = b.new_context(viewport={'width': w, 'height': h}, has_touch=w < 1000, is_mobile=w < 1000); pg = c.new_page(); pg.set_default_timeout(20000); errs = []; pg.on('pageerror', lambda e: errs.append(str(e)))
@@ -207,7 +229,7 @@ def practice(p):
         def page(x): pg.evaluate("window.__nextup.APP.close(true)"); pg.wait_for_function("() => !window.__nextup.APP.leafId"); pg.wait_for_timeout(700); pg.evaluate("h => { location.hash = h; }", x); pg.wait_for_function("h => location.hash.startsWith(h) && document.querySelector('#v-setup .ln-open :is(.s2-rows, .u-empty)')", arg=x); pg.wait_for_timeout(350)
         def press(s, words): pg.locator(s).first.wait_for(); pg.wait_for_timeout(700); pg.locator(s).first.click(); panel(words)
         fits('team'); press('#v-setup .s2-rows button:has(b:text-is("Kevin"))', 'What they may do'); fits('a person'); press('#leaf [data-do=setup-link]', 'Aloha Kevin'); fits('a link'); press('#leaf [data-a=setup-leave]', 'This is who gets it'); pg.locator('#leaf summary').first.click(); fits('leaving')
-        page('#setup/records'); fits('coalitions'); press('#v-setup .s2-rows button', 'Words that find'); fits('a coalition'); page('#setup/records?show=issues'); pg.fill('.s2-find', 'tobacco'); n = pg.locator('#v-setup .s2-rows li:not([hidden])').count(); ok(0 < n < 20, f'{w} wide: an issue is found by a piece of its name', n); fits('issues'); press('#v-setup .s2-rows li:not([hidden]) button', 'Belongs with'); fits('an issue')
+        page('#setup/records'); fits('coalitions'); press('#v-setup .s2-rows button', 'Search words'); fits('a coalition'); page('#setup/records?show=issues'); pg.fill('.s2-find', 'tobacco'); n = pg.locator('#v-setup .s2-rows li:not([hidden])').count(); ok(0 < n < 20, f'{w} wide: an issue is found by a piece of its name', n); fits('issues'); press('#v-setup .s2-rows li:not([hidden]) button', 'Belongs with'); fits('an issue')
         page('#setup/yes'); fits('waiting'); press('#v-setup .s2-rows li:last-child button', 'wants'); fits('a change'); ok(not errs, f'{w} wide: no errors', errs); b.close()
 
 if __name__ == '__main__':
