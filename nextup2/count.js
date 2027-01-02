@@ -9,6 +9,8 @@ import { KIT as K } from './kit.js';
 import { active } from './build.js';
 import { happened } from './happened.js';
 import { dayT, ymd, weekday, offDay } from './time.js';
+import { own } from './data2.js';
+import { camps } from './links.js';
 
 // The limits of "at risk" and "too much today". They are guesses until a session has tried them, and Nate's to set.
 //   HOURS     not filed, and the Capitol closes within this many hours
@@ -26,8 +28,13 @@ const once = (name, l, f) => { const of = M.state(), me = M.me(), at = Math.floo
 
 // ---------- our bills ----------
 export const muted = b => !!S.mutes?.has(b.id);
-/** ours(who): alive, of this year, and we do more than monitor. 'me': led, followed or worked on by me, and not muted. A name: the ones that person leads */
-export const ours = who => once(`ours:${who || ''}`, null, () => { const y = M.state().year, l = M.working().filter(b => b.year === y); return !who || who === 'all' ? l : who === 'me' ? l.filter(b => M.yoursBill(b) && !muted(b)) : l.filter(b => b.leads.includes(who)); });
+/** the coalitions this person helps (advocates.prefs.coalitions: 'all', or a list of ids), and whether a bill is in one of them */
+export const helped = () => { const v = own('coalitions'); return new Set(camps().filter(x => v === 'all' || Array.isArray(v) && v.includes(x.id)).map(x => x.id)); };
+const inHelped = () => { const on = helped(); return b => (S.billCampaigns?.[b.id] || []).some(id => on.has(id)); };
+/** ours(who): alive, of this year, and we do more than monitor. 'me': led, followed or worked on by me, and not muted. 'coalitions': in a coalition I help. A name: the ones that person leads */
+export const ours = who => once(`ours:${who || ''}`, null, () => { const y = M.state().year, l = M.working().filter(b => b.year === y); return !who || who === 'all' ? l : who === 'me' ? l.filter(b => M.yoursBill(b) && !muted(b)) : who === 'coalitions' ? l.filter(inHelped()) : l.filter(b => b.leads.includes(who)); });
+/** whose bills these are, in front of the word: "Your", "Your coalition’s", "Everyone’s" */
+export const whose = who => who === 'me' ? 'Your' : who === 'coalitions' ? helped().size === 1 ? 'Your coalition’s' : 'Your coalitions’' : 'Everyone’s';
 /** the bills somebody leads, of ours: the number on Big Picture, on Team, on a teammate's page, in Find and wherever a lead is chosen */
 export const leads = p => ours(p);
 const among = l => l || ours();
@@ -87,8 +94,8 @@ export const lastDay = () => { let d = -1; while (d > -10 && offDay(ymd(d * 24 +
 export const calledOff = (since, l) => { const on = new Set(among(l)), out = new Map(); M.state().hearings.filter(h => h.cancelled && h.at >= since).forEach(h => h.bills.forEach(n => { const b = M.bill(n); if (b && on.has(b) && !out.has(b) && !M.hearingsOf(n).some(x => x.was)) out.set(b, { b, at: Math.min(h.at, M.now()), kind: 'off', head: 'Hearing called off', what: `It was set for ${M.when(h.at)}` }); })); return [...out.values()]; };
 
 // ---------- how a session ends ----------
-/** every bill of a year that we do more than monitor, whether it still moves or not. 'me': led, followed or worked on by me */
-export const every = (year, who) => M.bills().filter(b => b.year === year && b.position !== 'm' && (who !== 'me' || M.yoursBill(b) && !muted(b)));
+/** every bill of a year that we do more than monitor, whether it still moves or not. 'me' and 'coalitions': as in ours() */
+export const every = (year, who) => { const on = who === 'coalitions' ? inHelped() : null; return M.bills().filter(b => b.year === year && b.position !== 'm' && (who !== 'me' || M.yoursBill(b) && !muted(b)) && (!on || on(b))); };
 export const talks = l => l.filter(b => b.stage === 'final' && !M.stillSays(b)), governor = l => l.filter(b => b.stage === 'governor' && !M.stillSays(b)), law = l => l.filter(b => b.stage === 'law'), stopped = l => l.filter(b => b.stage === 'stopped');
 /** the number of its Act, where the Capitol's last line gives it. A later line can replace that one, and nothing is guessed: '' then */
 export const act = b => /\bAct\s+0*(\d{1,3})\b/.exec(b.raw.last_action || '')?.[1] || '';

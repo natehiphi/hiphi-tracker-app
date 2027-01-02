@@ -52,7 +52,7 @@ def the_list_agrees_with_the_card(p):
 @test
 def what_got_through_is_counted(p):
     """broken: Big Picture said 3 bills got through a committee, the Week showed about thirty"""
-    t = Copy(p); t.go('#picture?since=2026-03-02', '.moved-row[data-kind=through]') if False else t.js("() => { location.hash = '#picture?since=2026-03-02'; }"); t.pg.wait_for_selector(f'{V} .moved-row[data-kind=through]'); t.calm(); n = int(t.text(f'{V} .moved-row[data-kind=through] b')); press(t, f'{V} .moved-row[data-kind=through]'); t.pg.wait_for_selector('#leaf .moved-list'); s = t.text('#leaf'); l = t.js("() => [...document.querySelectorAll('#leaf .moved-list li')].map(e => e.dataset.n)")
+    t = Copy(p); t.go('#picture?since=2026-03-02', '.moved-row[data-kind=through]') if False else t.js("() => { location.hash = '#picture?who=all&since=2026-03-02'; }"); t.pg.wait_for_selector(f'{V} .moved-row[data-kind=through]'); t.calm(); n = int(t.text(f'{V} .moved-row[data-kind=through] b')); press(t, f'{V} .moved-row[data-kind=through]'); t.pg.wait_for_selector('#leaf .moved-list'); s = t.text('#leaf'); l = t.js("() => [...document.querySelectorAll('#leaf .moved-list li')].map(e => e.dataset.n)")
     ok(n > 20 and len(l) == n, f'{n} got through, and the list has as many', len(l)); ok(all(x in l for x in ('HB 1618', 'HB 2444', 'HB 2121', 'SB 3025')), 'the four that were missing are in it', l); t.done('through')
 
 @test

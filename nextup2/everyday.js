@@ -70,12 +70,12 @@ const sinceDay = day => { const today = T.weekday(M.now()), back = day === 'yest
 /** question(q) -> { to, title } where a page answers; { q, topic, that } where a list does; or null. loose: only the word "hearing" made a question of it, so without an answer it was none */
 export function question(q) {
   let s = ` ${plain(q).replace(/[?!,]/g, ' ').replace(/\s+/g, ' ')} `, m;
-  if ((m = s.match(new RegExp(`\\bsince (?:last )?(${DAYS.join('|')}|yesterday)\\b`)))) { const d = sinceDay(m[1]), say = m[1][0].toUpperCase() + m[1].slice(1); return { to: `#picture${d ? `?since=${d}` : ''}`, title: `What moved since ${m[1] === 'yesterday' ? m[1] : say}` }; }
+  if ((m = s.match(new RegExp(`\\bsince (?:last )?(${DAYS.join('|')}|yesterday)\\b`)))) { const d = sinceDay(m[1]), say = m[1][0].toUpperCase() + m[1].slice(1); return { to: `#picture?since=${d || 'day'}`, title: `What moved since ${m[1] === 'yesterday' ? m[1] : say}` }; }
   if (/\bsince last week\b|\blast 7 days\b|\bpast week\b/.test(s)) return { to: '#picture?since=week', title: 'What moved in the last seven days' }; if (/\bsince (?:my last visit|i was here|last time)\b/.test(s)) return { to: '#picture?since=visit', title: 'What moved since your last visit' };
-  if (/\bwhat(?:s| is)? (?:happened|moved|changed|new|going on)\b/.test(s)) return { to: '#picture', title: 'What moved lately' };
+  if (/\bwhat(?:s| is)? (?:happened|moved|changed|new|going on)\b/.test(s)) return { to: '#picture?since=day', title: 'What moved lately' };
   if (/\bwho(?:s| is| else is)? (?:going|goes|attending)\b|\b(?:nobody|no ?one)(?: is|s)? going\b|\bam i going\b/.test(s)) return { going: true, to: '#week', title: 'Who is going to which hearing' };
-  if (/\bmost (?:to do|work|jobs|tasks|on (?:the|their|his|her) plate)\b|\bbusiest\b|\btoo much\b|\bwho(?:s| is)? (?:busy|swamped)\b/.test(s)) return { to: '#picture', title: 'Who has the most to do', most: true };      // find.js names them
-  if (/\bwho has what\b|\bwho needs help\b/.test(s)) return { to: '#picture', title: 'Who has what, and who has too much' };
+  if (/\bmost (?:to do|work|jobs|tasks|on (?:the|their|his|her) plate)\b|\bbusiest\b|\btoo much\b|\bwho(?:s| is)? (?:busy|swamped)\b/.test(s)) return { to: '#picture?who=all', title: 'Who has the most to do', most: true };      // find.js names them
+  if (/\bwho has what\b|\bwho needs help\b/.test(s)) return { to: '#picture?who=all', title: 'Who has what, and who has too much' };
   // A message stands on a bill: the page of the teammate, or of the team, asks which one.
   if (/\b(?:write|send|message|email|text)\b/.test(s) && !/\btestimony\b/.test(s)) { const p = M.people().find(x => x !== M.me() && new RegExp(`\\b${plain(x)}\\b`).test(s)); if (p) return { to: `#teammate/${(M.personOf(p)?.initials || p).toLowerCase()}`, title: `Write to ${p}`, who: p }; if (new RegExp(`\\b${plain(M.me() || '')}\\b`).test(s) && M.me()) return { to: '#me/messages', title: 'Your messages' }; if (/\b(?:write|send)(?: a)? message\b|\bmessage (?:somebody|someone|a teammate|the team)\b/.test(s)) return { to: '#team', title: 'Write to somebody on the team' }; }
   if (/\bwhat (?:do|should) i (?:do|have)\b|\b(?:my|all my) (?:jobs|tasks|to ?dos?|work)\b|\bwith me\b/.test(s)) return { to: '#next-up/all', title: 'Everything with you' };

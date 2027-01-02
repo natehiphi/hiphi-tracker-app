@@ -80,8 +80,8 @@ const filters = [
     test: (b, v, q) => /muted/.test(q.only || '') && muted(b) ? false : v === 'watch' ? alive(b) && b.position === 'm' && !/monitor/.test(q.side || '') : v === 'stopped' ? dead(b) && !/stopped|law/.test(q.stage || '') : v === 'last' ? b.year !== M.state().year : /^(me|coalitions)$/.test(q.who) && muted(b) },
 ];
 
-// The coalitions this person helps (advocates.prefs.coalitions: 'all', or a list of ids). Somebody who leads nothing lands on their bills.
-const helped = LIST.per(() => { const c = S.me?.prefs?.coalitions; return new Set(camps().filter(x => c === 'all' || Array.isArray(c) && c.includes(x.id)).map(x => x.id)); });
+// The coalitions this person helps (count.js, as on Big Picture). Somebody who leads nothing lands on their bills.
+const helped = LIST.per(() => C.helped());
 const helps = b => (S.billCampaigns?.[b.id] || []).some(id => helped().has(id));
 
 // ---------- the groups: what must happen first ----------

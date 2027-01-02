@@ -53,7 +53,7 @@ def questions(p):
         t.type(q); g = t.groups(); ok(g and g[0][0] == 'Answer' and g[0][1][0] == title, f'{q}: the answer stands first', g[:2]); n = t.pg.inner_text('#find-list [role=option] .s-n').split(',')[0].split()[0]; t.pg.keyboard.press('Enter'); t.wait("window.__nextup.APP.at.v === 'bills'"); at = t.pg.evaluate('window.__nextup.APP.at.q')
         same = {k: v for k, v in want.items() if k != 'lead'}; ok(all(at.get(k) == v for k, v in same.items()) and ('lead' not in want or at.get('lead')), f'{q}: its filter', at); rows = t.pg.evaluate("async () => (await import('/nextup2/list.js')).LIST.rows('bills', window.__nextup.APP.at.q).length"); ok(str(rows) == n or n == 'None' and not rows, f'{q}: the number is the list’s', [n, rows])
     t.type('who is going'); g = t.groups(); ok(g[0][1][0] == 'Who is going to which hearing' and any(k == 'Hearings' and l for k, l in g), 'who is going: the next hearings', g[:2]); t.pg.keyboard.press('Enter'); ok(t.wait("window.__nextup.APP.at.v === 'week'"), 'who is going: opens Week')
-    t.type('since friday'); t.pg.keyboard.press('Enter'); ok(t.wait("window.__nextup.APP.at.v === 'picture'") and not t.pg.evaluate('window.__nextup.APP.at.q').get('since'), 'since Friday, on a Monday, is what Big Picture opens with, the last working day', t.pg.evaluate('window.__nextup.APP.at.q')); t.done('questions')
+    t.type('since friday'); t.pg.keyboard.press('Enter'); ok(t.wait("window.__nextup.APP.at.v === 'picture'") and t.pg.evaluate('window.__nextup.APP.at.q').get('since') == 'day', 'since Friday, on a Monday, is what Big Picture opens with, the last working day', t.pg.evaluate('window.__nextup.APP.at.q')); t.done('questions')
 
 @test
 def kinds(p):
