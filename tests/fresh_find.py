@@ -40,7 +40,7 @@ def says(*words):
 # ---------- the questions: [what is typed, the bills (None: not asked), what the answer must say, what it may not say] ----------
 def questions():
     late = L(lambda b: b['job'] and b['job']['late']); behind = L(lambda b: b['job'] and b['job']['behind'] and not b['job']['late'] and b['job']['kind'] in ('write', 'fix', 'approve', 'second', 'file')); wed, thu, fri, m30, a10 = day(2026, 3, 18), day(2026, 3, 19), day(2026, 3, 20), day(2026, 3, 30), day(2026, 4, 10)
-    pos = lambda w: L(lambda b: (position(b['n']) or '').find(w) >= 0); led = lambda p: L(lambda b: p in b['leads']); first, second = kind('approve'), kind('second'); final = L(lambda b: b['stage'] == 'final'); n = len(D['bills']); kv = led('Kevin') | L(lambda b: b['job'] and ('Kevin' in b['job']['who'] or b['job']['by'] == 'Kevin'))
+    pos = lambda w: L(lambda b: (position(b['n']) or '').find(w) >= 0); led = lambda p: L(lambda b: p in b['leads']); first, second = kind('approve'), kind('second'); final = L(lambda b: b['stage'] == 'final'); n = len(D['bills']); kv = led('Kevin') | L(lambda b: b['job'] and 'Kevin' in b['job']['who'])
     num = lambda k, one='bill', more='bills': f'{k} {one if k == 1 else more}'; T = lambda k: num(k, 'testimony', 'testimonies')
     def did(what, who=None, days=None):
         """testimony that was written, approved or filed: [how many on bills that move, those bills, how many on bills that stopped]"""

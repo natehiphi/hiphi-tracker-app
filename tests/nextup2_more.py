@@ -113,7 +113,7 @@ def more_moved(p):
     b = p.chromium.launch(); ROWS = "() => [...document.querySelectorAll('#leaf li[data-n]')].map(e => e.dataset.n)"; OWN = "() => { const M = window.__nextup.M; return M.bills().filter(b => M.yoursBill(b)).map(b => b.number); }"
     for w, h in ((1440, 900), (390, 844)):
         for who in ('KR', 'SY'):
-            t = Copy(b, who, w, h); pg = t.pg; tag = f'more, what moved, {who} {w}'; mine = set(t.js(OWN)); t.more(); pg.click('[data-more=moved]:visible'); t.till("document.querySelector('#leaf:not([hidden]) #leaf-title')?.textContent === 'All that moved'"); t.calm(); got = set(t.js(ROWS)); t.shot(f'more-moved-{who}-{w}')
+            t = Copy(b, who, w, h); pg = t.pg; tag = f'more, what moved, {who} {w}'; mine = set(t.js(OWN)); t.more(); pg.click('[data-more=moved]:visible'); t.till("document.querySelector('#leaf:not([hidden]) #leaf-title')?.textContent === 'What moved'"); t.calm(); got = set(t.js(ROWS)); t.shot(f'more-moved-{who}-{w}')
             if who == 'SY': ok(not mine and not got and 'You lead or follow no bills yet' in t.pg.inner_text('#leaf'), f'{tag}: nothing of her own, and it says so', [mine, got])
             else: ok(got and got <= mine and 'Your bills, since' in pg.inner_text('#leaf'), f'{tag}: only bills of their own, and it says so', sorted(got - mine))
             say = pg.inner_text('#leaf .moved-team'); pg.click('#leaf .moved-team'); t.till("document.querySelector('#leaf')?.innerText.includes('Everyone’s bills, since')"); t.calm(); l = t.js(ROWS); ok(len(l) == int(re.search(r'\d+', say)[0]) and set(l) > got and not pg.locator('#leaf .moved-team').count(), f'{tag}: one press further the team’s, as many as it said', [say, len(l)])
