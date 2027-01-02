@@ -3,7 +3,7 @@
 import * as M from './m.js';
 import { S, DB, DEMO } from '../staff6/data.js';
 import { store, saveStore } from './keep.js';
-import { ask } from './fetched.js';
+import { ask, forgetAll } from './fetched.js';
 import { each } from './act.js';
 const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
 // The database gives the parts of a value back in an order of its own: two are the same when their parts are.
@@ -135,3 +135,10 @@ export const ready = new Proxy({}, { get: (o, k) => k in o ? o[k] : DEMO });
 
 /** my own talks of the last ten minutes with exactly these words, asked of the tracker itself: whether one arrived although its answer was lost (app.js, gotIn). Rows, newest first */
 export async function talksSaying(text) { const { data, error } = await S.supa.from('legislator_notes').select('id,body,advocate_id,created_at').eq('advocate_id', S.me.id).gt('created_at', new Date(Date.now() - 6e5).toISOString()).order('created_at', { ascending: false }); if (error) throw error; return (data || []).filter(r => String(r.body || '').trim() === text); }
+/** whether my own words of a moment ago are in a bill's history ('wrote', its number), among a supporter's notes, or a follow-up (app.js, arrived). What is found is read again for the page too */
+export async function wroteIt(kind, id, text, from) {
+  const me = S.me.id, since = new Date(from).toISOString();
+  if (kind === 'wrote') { const b = M.bill(id); if (!b) return false; const title = text.split('\n')[0].trim().slice(0, 200), l = fine(await S.supa.from('activity_log').select('id,title,occurred_at,created_at').eq('bill_id', b.id).eq('advocate_id', me).eq('title', title).order('id', { ascending: false }).limit(5)) || []; forgetAll(`log:${b.id}`); return l.some(r => !r.created_at || r.created_at >= since || Date.parse(r.created_at) >= from); }
+  if (kind === 'supporters-note') return ((await DB.personNotes(id)) || []).some(n => n.advocate_id === me && String(n.body || '').trim() === text && Date.parse(n.created_at) >= from);
+  const l = fine(await S.supa.from('people_followups').select('id,person_id,what,created_at').eq('created_by', me).eq('what', text).order('created_at', { ascending: false }).limit(5)) || []; return l.some(f => Date.parse(f.created_at) >= from);
+}

@@ -380,6 +380,7 @@ APP.saves('nx-tell');
 // ---------- the presses only this screen has ----------
 const redo = sel => { draw(V()); const f = $(sel, V()); if (f) f.focus({ preventScroll: true }); };
 const cancel = () => { const k = panel && panel.kind; if (!k) return; panel = null; redo(k === 'give' ? '.nx-else[data-do=u-menu]' : `[data-do=nx-${k}]`); };
+const shutWhile = async (sel, fn) => { const b = $(sel); if (b) b.readOnly = true; try { return await fn(); } finally { if (b) b.readOnly = false; } };
 // An approval that has just come up takes no press for a second: a double press once approved the next one, unread.
 const openNow = (id, gone) => { APP.openJob = id; panel = null; const j = M.inLine(id); APP.rest(j && signs(j) ? 1000 : 400); settle(300, gone); };
 Object.assign(APP.verbs, {
@@ -401,9 +402,10 @@ Object.assign(APP.verbs, {
   'nx-points': n => APP.verbs.to(write({ v: 'bill', a: n, line: 'points' })),
   'nx-para': i => { panel.para = panel.para === +i ? null : +i; redo('#nx-words'); const t = $('#nx-words', V()); t.setSelectionRange(t.value.length, t.value.length); },   // point, then write; pressed again, it is the whole letter
   'nx-cancel': cancel,
-  'nx-tell': async id => { const j = M.anyJob(id), t = typed('change:' + id).trim(), to = j && writer(j); if (!t) return; if (await APP.change(() => A.tell(j.bill, `${to ? `@${String(M.personOf(to)?.full_name || to).split(' ')[0]} ` : ''}${t}`), { stay: true })) { typed('change:' + id, ''); APP.close(); } },
+  'nx-tell': async id => { const j = M.anyJob(id), t = typed('change:' + id).trim(), to = j && writer(j); if (!t) return; if (await shutWhile('#nx-late', () => APP.change(() => A.tell(j.bill, `${to ? `@${String(M.personOf(to)?.full_name || to).split(' ')[0]} ` : ''}${t}`), { stay: true }))) { typed('change:' + id, ''); APP.close(); } },
   'nx-letwords': id => { typed('change:' + id, ''); APP.close(); },
-  'nx-send': id => { const t = panel.text.trim(), p = panel.para; if (t) APP.change(async () => { const e = await A.askChange(id, p, t); typed('change:' + id, ''); return e; }, { moment: 'finish', job: id }); },
+  // The box is shut while it saves: what was typed on meanwhile was neither sent nor kept (round 2).
+  'nx-send': id => { const t = panel.text.trim(), p = panel.para; if (t) shutWhile('#nx-words', () => APP.change(async () => { const e = await A.askChange(id, p, t); typed('change:' + id, ''); return e; }, { moment: 'finish', job: id })); },
   notfiled: id => APP.change(() => A.notFiled(id), { moment: 'finish', job: id }),
 });
 document.addEventListener('change', ev => { if (ev.target.matches?.('[data-nudgeto]') && panel?.kind === 'nudge') { panel.to = ev.target.value; redo('[data-nudgeto]'); } });

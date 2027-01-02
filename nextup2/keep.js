@@ -39,6 +39,12 @@ export const waiting = {
 };
 // Words typed and not sent: kept through a reload and a lost sign-in, and let go once they are sent.
 export const typed = (k, v) => { const t = mine().typed; if (v === undefined) return t[k] || ''; if (v) t[k] = v; else delete t[k]; saveMine(); return v; };
+/** The words in this box were sent, or given up: its copy goes. Not when another tab keeps other words under the same name: those were not sent (round 2). */
+export const untype = (k, was) => { const o = mine(), there = kept().typed?.[k], f = o.from ||= {}; if (k in f) delete f[k]; if (there && was !== undefined && there !== was) { o.typed[k] = there; saveMine(); return true; } if (o.typed[k] || there || k in (last.from || {})) { delete o.typed[k]; saveMine(); } };
+/** The saved text that a draft was begun from. A teammate may save another one before the draft is taken up again: then the box shows theirs, and the first Save asks (round 2: it went over theirs without a word). */
+export const basis = (k, v) => { const f = mine().from ||= {}; if (v === undefined) return k in f ? f[k] : null; if (f[k] !== v) { f[k] = v; saveMine(); } return v; };
+/** What is being saved just now, and the words in it: { key, t, at }. It stays when no answer comes, so that the next visit can look whether they arrived. */
+export const sending = x => { const o = mine(); if (x === undefined) return o.sending || null; if (!x && !o.sending) return null; o.sending = x; saveMine(); return x; };
 // My Plan (R-443): one row a pick, as the table has it (plan_picks, migration 211). A pick that is taken out keeps its row and its number, with the time in removed_at.
 //   read()             the ideas, each year's goals and the one thing done every time (oldest year first), and every row of the person who is here
 //   theirs(ids, month) the same list, and what these people have picked, for an admin to read. month: the one we are in, for the practice copy's made-up plans

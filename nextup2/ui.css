@@ -57,3 +57,5 @@
   #u-bar{left:0;right:0;bottom:var(--foot);border-radius:0;padding:6px 8px 6px 16px;gap:8px}#u-bar button{padding:0 10px}
 }
 .u-send[hidden]{display:none}
+/* a teammate's newer words, above a box in which older ones are being changed */
+.u-theirs{display:grid;gap:4px;background:var(--mate);border-radius:0 var(--r2) var(--r2) 0;padding:var(--s3) var(--s4)}.u-theirs p{margin:0;overflow-wrap:anywhere}

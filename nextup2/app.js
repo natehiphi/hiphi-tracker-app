@@ -5,7 +5,7 @@ import * as W from './words.js';
 import * as M from './m.js';
 import * as A from './act.js';
 import { KIT } from './kit.js';
-import { typed } from './keep.js';
+import { typed, sending } from './keep.js';
 import * as L from './links.js';
 import * as D from './data2.js';
 import { can, hasPlan } from './can.js';
@@ -192,23 +192,34 @@ const patient = p => {
 // in Next Up the finishing moment is played by its own screen, everywhere else the Undo line says what happened.
 APP.change = async (fn, how) => {
   how = how || {}; if (acting) return null; if (!M.DEMO && navigator.onLine === false) { APP.trouble({ unsent: true, plain: true }); return null; } acting = true;     // known at once, so nobody waits for it
+  const words = M.DEMO ? null : wordsBox(how.el); if (words) sending(words);      // kept until an answer comes, so that words whose answer was lost are not sent twice
   const b = how.el || document.activeElement, wait = setTimeout(() => { if (b && b.setAttribute) b.setAttribute('aria-busy', 'true'); }, 120); let e = null;
-  try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
-  clearTimeout(wait); acting = false; if (e && !e.spot) e.spot = spotOf(b); if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
+  try { e = await patient(M.hold(fn)); } catch (x) { clearTimeout(wait); acting = false; if (b && b.removeAttribute) b.removeAttribute('aria-busy'); M.refresh('own'); if (!noAnswer(x)) sending(null); APP.trouble(x); if (x.changed) APP.toChange(x.changed); return null; }
+  clearTimeout(wait); acting = false; if (words) sending(null); if (e && !e.spot) e.spot = spotOf(b); if (b && b.removeAttribute) b.removeAttribute('aria-busy'); if (!e) { M.refresh('own'); return null; } if (did) did.t = performance.now();      // a slow save: the page changes only now
   if ($('#undo.bad:not(.stay)')) $('#undo').hidden = true;      // an earlier refusal is no longer true, on the real tracker too (R-440)
   const play = at.v === 'next-up' && !how.stay && how.moment && APP.views['next-up'].play;
   if (play) { APP.close(true); playing = true; try { play(how.moment, how.job, () => { M.commit(e); playing = false; return e; }); } finally { playing = false; } if (e.more || e.unread || phone.matches && !APP.views['next-up'].resting()) APP.undoLine(e); }      // more: not all of it was done, which the card alone does not say
   else { M.commit(e); if (!e.quiet || how.tell) APP.undoLine(e); }
   APP.rest(how.moment ? 700 : 250); if (e.say) APP.say(`${e.unread || e.say}${M.canUndo(e) && !phone.matches ? `. Undo with ${/Mac|iP/.test(navigator.platform) ? 'Command' : 'Control'} Z` : ''}`); return e;
 };
-// The answer was lost on its way back, and the words had arrived: then their box is emptied, or a second press would save them twice (round 1). Looked for are the same words by the same person in the last
-// minutes: among the messages and the points, which were just read again, and among the talks, which are asked for.
-const gotIn = async box => {
-  const t = box && box.value.trim(), key = box?.dataset.draft || ''; if (!t || M.DEMO) return false; const now = M.now(), mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Math.abs(now - M.toT(x.created_at)) < .1);
-  const i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1); let there = false;
-  try { there = kind === 'say' ? mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw)) : kind === 'pt' ? !!M.bill(n) && M.pointsOn(n).list.includes(t) : kind === 'said' && !n.startsWith('note:') ? mine(await D.talksSaying(t)) : false; } catch (e) { console.warn('looking up:', e?.message || e); }
-  if (!there) return false; KIT.drafts[key] = ''; box.value = ''; if (kind === 'said') APP.close(true); if (kind === 'pt') KIT.open.delete(`newpt:${n}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again', {}); return true;
+// The answer was lost on its way back, and the words had arrived: then their box is emptied, or a second press would save them twice (round 1). Looked for are the same words by the same person since shortly before
+// the press: among the messages and the points, which were just read again, and among the talks, the bill's history, a supporter's notes and the follow-ups, which are asked for (round 2).
+// What was being saved is kept beside the words (keep.js, sending), so this also works when the connection comes back later, and on the first load after a reload.
+const noAnswer = x => navigator.onLine === false && !x?.unsent || /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || '');
+const wordsBox = el => { const near = el?.closest?.('[data-form], .p-add, .p-newpt'), root = near || (stack.length ? $('#leaf') : sectionOf(at.v)), b = root && $$('textarea[data-draft], [data-form] :is(textarea, input)[data-f]', near ? near.parentElement : root).find(x => x.value.trim()); return b ? { key: b.dataset.draft || `f:${b.dataset.f}:${b.dataset.key}`, t: b.value.trim(), at: Date.now() } : null; };
+// 'yes', 'no', or '' where nobody can say: then the page says so, and claims nothing.
+const arrived = async ({ key, t, at }) => {
+  const from = at - 6e4, mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Date.parse(x.created_at) >= from), i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1), f = /^f:(wrote|supporters-note|supporters-follow):(.+):(text|body|what)$/.exec(key), say = x => x ? 'yes' : 'no';
+  return kind === 'say' ? say(mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw))) : kind === 'pt' && M.bill(n) ? say(M.pointsOn(n).list.includes(t)) : kind === 'said' && !n.startsWith('note:') ? say(mine(await D.talksSaying(t))) : f ? say(await D.wroteIt(f[1], f[2], t, from)) : '';
 };
+const gotIn = async x => {      // x: what was being saved, or nothing. True when it is there: the line says so
+  if (!x || M.DEMO) return ''; let there = ''; try { there = await arrived(x); } catch (e) { console.warn('looking up:', e?.message || e); } if (there) sending(null); if (there !== 'yes') return there;
+  const { key, t } = x, now = String(KIT.drafts[key] || '').trim(), rest = now.startsWith(t) ? now.slice(t.length).trim() : now, form = /^f:(.+):[a-z]+$/.exec(key)?.[1]; if (form) APP.dropForm?.(form); if (rest) KIT.drafts[key] = rest; else delete KIT.drafts[key];
+  const box = $$('textarea, input').find(b => (b.dataset.draft || `f:${b.dataset.f}:${b.dataset.key}`) === key); if (box) box.value = rest; if (!rest && /^(said|f:wrote|f:supporters-follow):/.test(key)) APP.close(true); if (key.startsWith('pt:')) KIT.open.delete(`newpt:${key.slice(3)}`); APP.redraw(); line('The connection broke, but it was saved. There is nothing to do again', {}); return 'yes';
+};
+// Back online, or opened again, with something still unanswered: looked up once. Older than an hour it is no longer asked about.
+const lookUp = async () => { const x = M.DEMO ? null : sending(); if (!x || acting) return; if (Date.now() - x.at > 36e5) return sending(null); await gotIn(x); };
+addEventListener('online', () => { if (!M.DEMO && sending()) setTimeout(async () => { if (APP.again && await APP.again()) lookUp(); }, 300); });
 /** What went wrong, in words, in the place where a change is told. Nothing was changed: the page has already gone back to what is saved. */
 APP.trouble = (x, undo) => {      // undo: the number of the change that was being taken back. It can be half taken back by now, so its Undo stays there until it has worked
   const off = navigator.onLine === false, lost = /failed to fetch|networkerror|load failed|abort|timed? ?out/i.test(x && x.message || ''), out = x && (x.status === 401 || /jwt|not authenticated|session/i.test(x.message || ''));
@@ -217,7 +228,8 @@ APP.trouble = (x, undo) => {      // undo: the number of the change that was bei
   const why = x && !x.plain && (x.code === 'P0001' || (x.constructor === Error && !x.code && !lost)) && /^\p{Lu}.*\S$/su.test(x.message || '') ? x.message : x?.code === '42501' && !out ? 'The tracker does not let you do this. Nothing was changed.' : ''; if (why) return line(/[.!?]$/.test(why) ? why : `${why}.`, { bad: true });
   if (undo && !out && !x?.plain) { const say = 'This is not undone yet, or only a part of it: the tracker did not answer. Press Undo again.', show = () => line(say, { bad: true, stay: true, undo, close: true }); show(); if (lost && !off && APP.again) APP.again().then(show, show); return; }
   // The answer was lost, and with it whether it was saved. So nothing is claimed: the tracker is read again, and the page shows what is there.
-  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); const box = APP.leafOpen ? $('#leaf textarea[data-draft]') : $$('main>.view:not([hidden]) textarea[data-draft]').find(b => b.value.trim()); APP.again().then(async ok => await gotIn(box) ? null : line(ok ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !ok, reload: !ok })); return; }
+  if (lost && !off && APP.again) { line('The connection broke. Looking up what was saved.', { bad: true, stay: true }); const x1 = sending(); APP.again().then(async ok => { const is = await gotIn(x1); if (is === 'yes') return; const sure = ok && (is === 'no' || !x1);      // words that nobody can look up: the page does not say that it shows them
+      line(sure ? 'The connection broke for a moment. The page now shows what was saved, so look before you do it again.' : ok ? 'The connection broke. Reload the page to see whether it was saved.' : 'The tracker is not answering. Reload the page to see whether it was saved.', { bad: true, stay: !sure, reload: !sure }); }); return; }
   line(x?.unsent ? 'You are offline. It was not saved. Try again when you are back.' : off ? 'You went offline before the tracker answered. When you are back, the page shows what was saved.' : x?.plain ? x.message : out ? 'You have been signed out. Reload the page and sign in: what you typed is kept.' : 'That did not go through. Try again.', { bad: true });
 };
 // After a refusal, and after Show changes: the first changed paragraph is brought into view. On a laptop the testimony scrolls inside its own box, on a phone the page scrolls.
@@ -424,4 +436,5 @@ APP.boot = () => {
   document.addEventListener('scroll', ev => { if (ev.target.classList && ev.target.classList.contains('leaf-body')) $('#leaf').classList.toggle('under', ev.target.scrollTop > 2); }, true);
   if (document.fonts) document.fonts.ready.then(() => { if (!writing() && $('#me')) APP.draw(); });      // they may come after the sign-in page has taken this one's place
   document.documentElement.dataset.ready = '1';
+  lookUp();
 };
