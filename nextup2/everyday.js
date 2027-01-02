@@ -68,7 +68,7 @@ const sinceDay = day => { const today = T.weekday(M.now()), back = day === 'yest
 /** question(q) -> { to, title } where a page answers; { q, topic, that } where a list does; or null. loose: only the word "hearing" made a question of it, so without an answer it was none */
 export function question(q) {
   let s = ` ${plain(q).replace(/[?!,]/g, ' ').replace(/\s+/g, ' ')} `, m;
-  if ((m = s.match(new RegExp(`\\bsince (?:last )?(${DAYS.join('|')}|yesterday)\\b`)))) { const d = sinceDay(m[1]), say = m[1][0].toUpperCase() + m[1].slice(1); return { to: `#picture${d ? `?since=${d}` : ''}`, title: `What moved since ${m[1] === 'yesterday' ? m[1] : say}` }; }
+  if ((m = s.match(new RegExp(`\\bsince (?:last )?(${DAYS.join('|')}|yesterday)\\b`)))) { const d = sinceDay(m[1]), say = m[1][0].toUpperCase() + m[1].slice(1); return { to: `#picture?since=${d || 'day'}`, title: `What moved since ${m[1] === 'yesterday' ? m[1] : say}` }; }
   if (/\bsince last week\b|\blast 7 days\b|\bpast week\b/.test(s)) return { to: '#picture?since=week', title: 'What moved in the last seven days' }; if (/\bsince (?:my last visit|i was here|last time)\b/.test(s)) return { to: '#picture?since=visit', title: 'What moved since your last visit' };
   if (/\bwhat(?:s| is)? (?:happened|moved|changed|new|going on)\b/.test(s)) return { to: '#picture?since=day', title: 'What moved lately' };
   if (/\bwho(?:s| is| else is)? (?:going|goes|attending)\b|\b(?:nobody|no ?one)(?: is|s)? going\b|\bam i going\b/.test(s)) return { going: true, to: '#week', title: 'Who is going to which hearing' };

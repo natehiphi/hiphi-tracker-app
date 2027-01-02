@@ -64,7 +64,7 @@ def yours_is_part_of_everyone(p):
     """Moved: no kind counts more for Yours than for Everyone, but for what concerns only you"""
     t = Copy(p); r = t.js("async () => { const m = await import('/nextup2/moved.js'), C = await import('/nextup2/count.js'), M = window.__nextup.M, y = M.state().year, a = new Set(C.every(y, 'all').map(b => b.number)), o = C.every(y, 'me').filter(b => !a.has(b.number)).map(b => b.number); return { over: o, n: C.every(y, 'me').length, all: a.size, has: !!m }; }"); ok(r['n'] > 0 and not r['over'] and r['all'] > r['n'], 'Yours is inside Everyone', r)
     got = {}
-    for who in ('all', 'me'): t.go('#picture/yours' if who == 'me' else '#picture', '.moved'); got[who] = int(re.search(r'(\d+) hearings posted', t.text(f'{V} .moved'))[1])
+    for who in ('all', 'me'): t.go('#picture/yours' if who == 'me' else '#picture?who=all', '.moved'); got[who] = int(re.search(r'(\d+) hearings posted', t.text(f'{V} .moved'))[1])
     ok(got['me'] <= got['all'], 'hearings posted: not more for one than for all', got); t.done('moved')
 
 @test
@@ -73,7 +73,7 @@ def numbers_say_whose(p):
     t = Copy(p); t.go('#next-up/all', '.wy'); s = t.text(); ok('10 with you' in s and '10 jobs on 12 bills' in s, 'with you: jobs and bills', s[:200])
     t.go('#bills/testimony', 'h1'); h = t.text(f'{V} h1'); m = re.match(r'Your testimony: (\d+) to finish, (\d+) of them by you$', h); n = t.js("() => { const l = window.__nextup.M.letters('mine'); return [l.length, l.filter(x => window.__nextup.M.has(x.job)).length]; }"); ok(m and [int(m[1]), int(m[2])] == n, 'testimony: how many of them are yours to do', [h, n])
     t.go('#ahead?who=me', '.ah-line'); s = t.text(f'{V} .ah-line:has-text("due this week")'); ok(re.search(r'^\d+ due this week \d+ with you', s), 'this week: how many of them are with you', s)
-    t.go('#picture', '.picture-who'); jobs = dict(t.js("() => [...document.querySelectorAll('.picture-who li a')].map(a => [a.dataset.p, +a.querySelector('.picture-count').innerText])")); r = t.js("n => n.map(p => window.__nextup.M.jobCount(p))", list(jobs)); ok(list(jobs.values()) == r, 'who has what: the number of each is the same everywhere', [jobs, r]); t.done('numbers')
+    t.go('#picture?who=all', '.picture-who'); jobs = dict(t.js("() => [...document.querySelectorAll('.picture-who li a')].map(a => [a.dataset.p, +a.querySelector('.picture-count').innerText])")); r = t.js("n => n.map(p => window.__nextup.M.jobCount(p))", list(jobs)); ok(list(jobs.values()) == r, 'who has what: the number of each is the same everywhere', [jobs, r]); t.done('numbers')
 
 @test
 def lists_say_what_they_hold(p):
@@ -91,12 +91,12 @@ def write_to_a_teammate(p):
 @test
 def colours_have_words(p):
     """no mark is told apart by its colour alone"""
-    t = Copy(p); t.go('#picture', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('behind' in s, 'behind in words', s)
+    t = Copy(p); t.go('#picture?who=all', '.picture-jobs'); c = t.js("() => [...new Set([...document.querySelectorAll('.picture-jobs i')].map(e => getComputedStyle(e).backgroundColor))]"); ok(len(c) == 1, 'who has what: one colour, and late is said in words', c); s = t.text(f'{V} .picture-who'); ok('behind' in s, 'behind in words', s)
     t.go('#week?who=all&due=1', '.wk-due1'); c = t.js("() => [...new Set([...document.querySelectorAll('.wk-due1')].map(e => getComputedStyle(e).getPropertyValue('--c').trim()))]"); ok(len(c) == 1, 'what is due: one quiet stripe', c); t.go('#ahead', '.ah-line'); c = t.js("() => [...new Set([...document.querySelectorAll('.ah-line')].map(e => getComputedStyle(e, '::before').backgroundColor))]"); ok(len(c) == 1, 'ahead: one quiet stripe', c); t.done('colours')
 
 @test
 def the_bars_are_as_long_as_their_numbers(p):
-    t = Copy(p, size=PHONE, at='#picture'); t.go('#picture', '.picture-g'); r = t.js("() => [...document.querySelectorAll('.blocks .picture-g')].filter(e => e.offsetParent && e.querySelector('b')).map(e => [+e.querySelector('b').innerText, parseFloat(getComputedStyle(e, '::after').width)])"); k = [w / n for n, w in r if n > 5]; ok(len(r) == 3 and max(k) / min(k) < 1.12, 'phone: 49, 19 and 7 in proportion', r); t.shot('bars'); t.done('bars')
+    t = Copy(p, size=PHONE, at='#picture'); t.go('#picture?who=all', '.picture-g'); r = t.js("() => [...document.querySelectorAll('.blocks .picture-g')].filter(e => e.offsetParent && e.querySelector('b')).map(e => [+e.querySelector('b').innerText, parseFloat(getComputedStyle(e, '::after').width)])"); k = [w / n for n, w in r if n > 5]; ok(len(r) == 3 and max(k) / min(k) < 1.12, 'phone: 49, 19 and 7 in proportion', r); t.shot('bars'); t.done('bars')
 
 @test
 def the_words_of_a_teammate(p):

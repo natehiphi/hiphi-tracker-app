@@ -44,7 +44,7 @@ def going(p):
 @test
 def leads(p):
     """choosing who leads: the numbers are the ones the page Team says"""
-    t = Practice(p); r = t.js("async () => { const M = await import('/nextup2/m.js'); return Object.fromEntries(M.people().map(x => [x, M.working().filter(b => b.leads.includes(x)).length])); }"); t.go('#picture'); b = t.pg.locator('.view:not([hidden]) button', has_text='Choose a lead').first
+    t = Practice(p); r = t.js("async () => { const M = await import('/nextup2/m.js'); return Object.fromEntries(M.people().map(x => [x, M.working().filter(b => b.leads.includes(x)).length])); }"); t.go('#picture?who=all'); b = t.pg.locator('.view:not([hidden]) button', has_text='Choose a lead').first
     ok(b.count() > 0, 'Big Picture offers to choose a lead'); b.click(); t.wait("/Leads? \\d|leads? \\d/.test(document.querySelector('#leaf').innerText)"); s = t.text('#leaf'); ok(all(f' {n} ' in f' {s} ' for x, n in r.items() if n and x in s) and '106' not in s, 'the panel says what Team says', [r, s[:400]]); t.done('leads')
 
 @test
@@ -134,9 +134,9 @@ def find_by_address(p):
 def nothing_at_risk(p):
     """Big Picture of somebody with no bill at risk: no heading over nothing, and one press to the team's, whose number is the number of rows it opens"""
     for w, h in ((1440, 900), (390, 844)):
-        t = Practice(p, 'NT', w, h, '#picture/yours'); t.wait("document.querySelector('.view:not([hidden]) .u-empty')"); s = t.view(); n = int((s.split(' of the team’s other bills')[0].split() or ['0'])[-1]) if ' of the team’s other bills' in s else 0
+        t = Practice(p, 'NT', w, h, '#picture/yours'); t.wait("document.querySelector('.view:not([hidden]) .picture-others')"); s = t.view(); n = int((s.split(' of the team’s other bills')[0].split() or ['0'])[-1]) if ' of the team’s other bills' in s else 0
         ok(n and t.js("() => ![...document.querySelectorAll('.view:not([hidden]) h2')].some(h => h.innerText.trim() === 'At risk')"), f'nothing of mine at risk, {w}: it says how many of the others are, and no heading stands over nothing', s[:300])
-        t.pg.locator('.view:not([hidden]) .u-empty button').click(); t.wait("document.querySelector('.view:not([hidden]) .picture-risk li')"); k = t.js("() => document.querySelectorAll('.view:not([hidden]) .picture-risk li').length"); ok(k == n, f'nothing of mine at risk, {w}: the number is the number of rows it opens', [k, n]); t.done(f'nothing_at_risk {w}')
+        t.pg.locator('.view:not([hidden]) .picture-others').click(); t.wait("document.querySelector('#leaf li[data-n]')"); k = t.js("() => document.querySelectorAll('#leaf li[data-n]').length"); ok(k == n, f'nothing of mine at risk, {w}: the number is the number of rows it opens', [k, n]); t.done(f'nothing_at_risk {w}')
 
 if __name__ == '__main__':
     with sync_playwright() as p:

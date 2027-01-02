@@ -25,7 +25,7 @@ class Copy:
     """the practice copy, as one of the people in it, with no address open but our own and the three the page needs"""
     def __init__(self, p, who='KR', size=(1440, 900), h='#picture'):
         w, y = size; self.b = p.chromium.launch(); c = self.b.new_context(viewport={'width': w, 'height': y}, has_touch=w < 1000, is_mobile=w < 1000, reduced_motion='reduce'); fence(c); self.pg = c.new_page(); self.pg.set_default_timeout(20000); self.errs = []
-        self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{h}'); self.ready()
+        self.pg.on('pageerror', lambda e: self.errs.append(str(e))); self.pg.goto(f'{BASE}/nextup2.html?demo=1&as={who}{h}', wait_until='commit'); self.ready()
     def ready(self): self.pg.wait_for_function(READY, timeout=60000); self.calm(); self.pg.wait_for_function("() => document.querySelector('main>.view:not([hidden]) h1')")
     def js(self, f, a=None): return self.pg.evaluate(f, a)
     def own(self, f): return self.js(OWN, f)
@@ -48,7 +48,7 @@ class Copy:
     def undo(self): self.calm(); self.pg.locator('#undo button', has_text='Undo').click()
     def shut(self): self.js("() => window.__nextup.APP.close(true)")
     def go(self, h): self.js("h => { location.hash = h; }", h)
-    def anew(self, h='#picture'): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/nextup2.html?demo=1&as={self.me}{h}'); self.ready()
+    def anew(self, h='#picture'): self.pg.goto('about:blank'); self.pg.goto(f'{BASE}/nextup2.html?demo=1&as={self.me}{h}', wait_until='commit'); self.ready()
     def all_on(self, who):
         """every part on the page, as if somebody had switched each of them on"""
         self.js("async ([w, l]) => { const D = await import('/nextup2/data2.js'); await D.setOwn('own_views', o => ({ ...(o || {}), picture: { ...(o?.picture || {}), [w]: l } }), ''); window.__nextup.M.refresh('own'); }", [who, ALL]); self.js("w => window.__nextup.APP.set({ q: { who: w } })", who)
@@ -146,7 +146,7 @@ def seasons(p):
     for tag, on, k, words in (('governor', at((2026, 6, 1)), dict(governor=4, enacted=3), 'for the Governor'), ('final talks', at((2026, 4, 21)), dict(conference=5, governor=2, enacted=1), 'in conference')):
         t = Page(p, setup=lambda rec: (stages(rec, **k), rec.data['hearings'].clear(), rec.data['testimony_drafts'].clear(), rec.me.__setitem__('prefs', {'own_views': {'picture': {'me': parts, 'all': parts}}})), on=on, at='#picture?who=all'); pg = t.pg; pg.wait_for_selector(f'{V} h1'); s = t.text(V); l = pg.evaluate(PARTS)
         ok(words in s and sorted(l) == ['moved', 'who'], f'{tag}: the words of the season, and no part about hearings', [s[:200], l]); pg.wait_for_timeout(1000); pg.locator(f'{V} .picown-open').click(); pg.wait_for_selector('#leaf .picown'); ok(all('Shows during the session' in t.text(f'#leaf [data-part={x}]') for x in ('asks', 'legs', 'coms', 'hearings', 'issues')) and 'session' not in t.text('#leaf [data-part=who]'), f'{tag}: the panel says when they come', t.text('#leaf')[:500]); ok(not t.rec.writes, f'{tag}: nothing is written')
-        pg.evaluate("() => { window.__nextup.APP.close(true); location.hash = '#picture/yours'; }"); pg.wait_for_selector('#v-picture-yours:not([hidden]) h1'); s = t.text(V); ok('our' not in s.split('.')[0].replace('your', '') and 'undefined' not in s, f'{tag}: one’s own speaks of one’s own', s[:300]); t.shot(f'season-{tag}'); t.done(tag)
+        pg.evaluate("() => { window.__nextup.APP.close(true); location.hash = '#picture/yours'; }"); pg.wait_for_selector('#v-picture-yours:not([hidden]) h1', timeout=20000); s = t.text(V); ok('our' not in s.split('.')[0].replace('your', '') and 'undefined' not in s, f'{tag}: one’s own speaks of one’s own', s[:300]); t.shot(f'season-{tag}'); t.done(tag)
 
 @test
 def sizes(p):
