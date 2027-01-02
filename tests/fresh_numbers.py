@@ -12,7 +12,7 @@ def only_here(c): c.route('**/*', lambda r: r.continue_() if OKAY.match(r.reques
 
 READ = """async () => { const C = await import('/nextup2/count.js'), M = await import('/nextup2/m.js'), n = l => l.length, st = b => M.stands(b), of = l => ({ all: n(l), have: n(l.filter(b => st(b) === 'set')), rest: n(C.rest(l)), gates: C.byGate(l).map(g => [g.gate.id, n(g.list)]) });
   const cards = l => l.length, since = M.toT('2026-03-13T15:00:00-10:00'), people = {}; for (const p of M.people()) people[p] = { jobs: cards(C.withYou(p)), today: cards(C.today(p)), leads: n(C.ours(p)) };
-  return { me: M.me(), team: of(C.ours()), mine: of(C.ours('me')), risk: C.atRisk().map(r => r.b.number), riskMine: C.atRisk(C.ours('me')).map(r => r.b.number), withMe: cards(C.withYou()), today: cards(C.today()), posted: C.posted(since).map(b => b.number), people, nolead: C.ours().filter(b => !b.leads.length).map(b => b.number) }; }"""
+  return { me: M.me(), team: of(C.ours()), mine: of((await import('/fresh/facts.js')).onMine()), risk: C.atRisk().map(r => r.b.number), riskMine: C.atRisk(C.ours('me')).map(r => r.b.number), withMe: cards(C.withYou()), today: cards(C.today()), posted: C.posted(since).map(b => b.number), people, nolead: C.ours().filter(b => !b.leads.length).map(b => b.number) }; }"""
 LINES = "[...document.querySelectorAll('#road [role=option]')].length"; OPEN = "[...document.querySelectorAll('#road .on')].map(e => e.dataset.n)"
 
 class Page:

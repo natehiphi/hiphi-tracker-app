@@ -42,9 +42,8 @@ export const walls = l => C.byGate(l).filter(g => g.t < Infinity).map(g => ({ id
 export const since = () => { const t = C.lastDay(); return { t, posted: C.posted(t), moved: C.moved(t).list }; };
 /** the team, whoever has the most to do today first, then the most of all */
 export const team = () => M.people().map(p => ({ p, jobs: things(p), today: C.today(p).length, much: C.tooMuch(p), leads: C.ours(p).length })).sort((a, b) => b.today - a.today || b.jobs.length - a.jobs.length || b.leads - a.leads || a.p.localeCompare(b.p));
-/** the bills that are somebody's: led or followed by them, with a step of theirs now or later, with their testimony at somebody else, or with their question to a chair still open. For the reader that is My bills (nextup2/m.js,
- *  yoursBill), so that a colleague's page shows the same bills as their own */
-export const billsOf = p => all().filter(b => b.leads.includes(p) || b.followers.includes(p) || M.jobsFor(b.number).some(j => M.has(j, p) || j.by === p) || b.asked && b.ask?.by === p && !hearing(b));
+/** the bills that are somebody's: led or followed by them, and only these (Nate, 1 January; nextup2/m.js, yoursBill). What somebody has to do on another bill is under their things to do */
+export const billsOf = p => all().filter(b => b.leads.includes(p) || b.followers.includes(p));
 /** somebody's open job of one of these kinds on a bill, or anybody's */
 export const workOf = (b, re, p) => M.jobsFor(b.number).find(j => !j.soon && re.test(j.kind) && (!p || M.has(j, p))) || null;
 

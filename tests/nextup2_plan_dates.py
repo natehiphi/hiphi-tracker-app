@@ -458,7 +458,7 @@ def week_far(p):
         seen[b.text('#v-week .wk-span')] = pg.eval_on_selector_all('#v-week .wk-end section', MINE)
         if i < 5: b.press('#v-week .wk-arrow[data-a="+"]', 350)
     while b.text('#v-week .wk-span') != '20 to 26 April': b.press('#v-week .wk-arrow[data-a="-"]', 350)
-    for who, say in (('me', 'Nothing is posted yet'), ('all', 'Nothing is posted yet')): b.press(f'#v-week .li-who [data-a={who}]', 400); t = b.text('#v-week .wk'); ok('Sun 26' in t and 'Nothing due yet' not in t and (say in t or pg.locator('#v-week .wk-day .wk-hear').count()), f'week far: {who}: no "Nothing due yet" over a date of their own', t)
+    for who, say in (('me', 'You lead or follow no bills yet'), ('all', 'Nothing is posted yet')): b.press(f'#v-week .li-who [data-a={who}]', 400); t = b.text('#v-week .wk'); ok('Sun 26' in t and 'Nothing due yet' not in t and (say in t or pg.locator('#v-week .wk-day .wk-hear').count()), f'week far: {who}: no "Nothing due yet" over a date of their own', t)
     got = {k: v for k, v in seen.items() if v}; ok(got == {'6 to 11 April': ['Sat 11 9:00 AM Speak at a library book club Until noon From My Plan'], '20 to 26 April': ['Sun 26 Any time Speak at a library book club From My Plan']}, 'week far: each weekend under its own week', seen)
     b.done('week far')
 
