@@ -390,10 +390,12 @@ const youOr = id => id === meId() ? 'you' : nameOfId(id), big1 = s => s.charAt(0
 export const talkers = ids => big1(list([...ids].sort((a, b) => (b === meId()) - (a === meId())).map(youOr)));
 
 // ---------- issues ----------
-/** yours: a bill you lead or follow, or one where work is truly yours (approving, a second approval) */
-// Whoever asked a chair waits for the answer: the bill stays theirs until there is one, or "21 of your bills need a hearing" would become 20 by asking.
+/** your bills: the ones you lead or follow, and nothing else (Nate, 1 January 2027). Every page asks here, and Help says the same */
+// A bill on which you only have a job, or whose chair you asked, is not yours by that: the job stands on Next Up, under With you and under Testimony, and what becomes of it is still told to you (touches).
+export const yoursBill = b => isLead(b) || follows(b);
 const waitsFor = b => b.ask?.byId === meId() && b.asked && !hearingsOf(b.number).length && b.stage !== 'stopped' && b.stage !== 'law';
-export const yoursBill = b => isLead(b) || follows(b) || mineToo(b.number) || waitsFor(b);
+/** news about this bill is news for you: it is yours, or you have work on it, or you asked a chair and wait for the answer */
+export const touches = b => yoursBill(b) || mineToo(b.number) || waitsFor(b);
 /** the session of the year on screen has closed; between the new year's switch and its opening day it has not */
 export const ended = () => { if (!seasonOf().over) return false; const c = (db.sessionCal || []).find(x => +x.session_year === +S.year); return !c?.sine_die || time.dayT(c.sine_die) < now(); };
 /** between two sessions: the day the next one opens, when the calendar has it (R-450) */
