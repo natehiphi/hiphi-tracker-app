@@ -28,7 +28,7 @@ export function facts(n) {
       { say: b.leads.length ? 'Change the lead' : 'Choose a lead', press: ['leaf', 'billmenu-lead', n] },
       own && { say: 'Step down as lead', press: ['unlead', n], away: true }]),
     ...(small || own || !live ? [] : [`<button type="button" class="btn second small billmenu-follow" aria-pressed="${fol}" ${does('follow', n)}>${fol ? `Following${line('tick', 20, 3.2)}` : 'Follow'}</button>`]),
-    U.menu(`billmenu-more:${n}`, 'More', () => more(n)),
+    U.menu(`billmenu-more:${n}`, 'This bill', () => more(n)),
   ];
 }
 // Why it cannot be muted or taken off our list, and when it can (round 2: each line sent to the other, and neither said a day).

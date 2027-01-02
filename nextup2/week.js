@@ -12,6 +12,7 @@ import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import { LIST } from './list.js';
 import * as W from './whose.js';
+import * as C from './count.js';
 import { mine as own, saveMine } from './keep.js';
 import { outcome } from './road.js';
 import { happened, MANY } from './happened.js';
@@ -47,10 +48,11 @@ const watched = () => everything().filter(r => r.watch && !r.h.cancelled);
 const over = h => h.at <= M.now(), ahead = r => !r.h.cancelled && !over(r.h);
 // Each hearing named by its issue, for whoever asks for it: a column of the list, a line on the card.
 const named = x => String(x.cols || '').split(',').includes('issue'), issuesOf = r => [...new Set((r.watch ? r.all : r.ours).flatMap(n => M.bill(n).issues.map(i => i.name)))];
-const inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(L.camps().find(c => c.slug === v || c.id === v)?.id), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
+const inCamp = (n, v) => (S.billCampaigns?.[M.bill(n).id] || []).includes(L.camps().find(c => c.slug === v || c.id === v)?.id), helps = LIST.per(() => { const on = C.helped(); return new Set(M.bills().filter(b => (S.billCampaigns?.[b.id] || []).some(id => on.has(id))).map(b => b.number)); }), slugOf = i => i.slug || M.slug(i.name), ofIssue = (n, v) => M.bill(n).issues.some(i => slugOf(i) === v), some = (v, f) => String(v).split(',').some(f);
 /** the bills a hearing shows: yours, or all of ours, and of a filter only those it asks for */
 function billsOf(r, x = q()) {
   let l = r.watch ? r.all : x.who === 'me' && !x.coalition ? (r.yours.length ? r.yours : r.ours.length ? r.ours : r.all) : r.ours.length ? r.ours : r.all;
+  if (x.who === 'coalitions') l = l.filter(n => helps().has(n));
   if (x.issue) l = l.filter(n => some(x.issue, v => ofIssue(n, v))); if (x.coalition) l = l.filter(n => some(x.coalition, v => inCamp(n, v))); return l.length ? l : r.all;
 }
 
@@ -82,14 +84,14 @@ const filters = [
 ];
 function title(x, n) {
   const w = at(), extra = monitorOn() ? LIST.rows('week', x).filter(r => r.watch).length : 0, k = n - extra, topic = one(x.issue) ? M.issueOf(x.issue) : '', camp = one(x.coalition) ? filters[2].options().find(o => o[0] === x.coalition)?.[1] : '', what = `${topic && topic.length <= 34 ? `${low(topic)} ` : ''}${k === 1 ? 'hearing' : 'hearings'}`;
-  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony not filed' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : x.who === 'me' ? 'Your ' : 'Everyone’s ';
-  return `${k ? `${whose}${k} ${what}${that}` : `No ${what}${camp ? ` for ${camp}` : x.who === 'me' ? ' of yours' : ''}${that}`} ${inWords(w)}${extra ? `, and ${extra} we monitor` : ''}`;
+  const that = x.needs === 'nobody' ? ' that nobody is going to' : x.needs === 'letter' ? ' with testimony not filed' : x.needs ? ' that need us' : '', whose = camp ? `${camp}: ` : `${C.whose(x.who)} `;
+  return `${k ? `${whose}${k} ${what}${that}` : `No ${what}${camp ? ` for ${camp}` : x.who === 'me' ? ' of yours' : x.who === 'coalitions' ? ' on your coalitions’ bills' : ''}${that}`} ${inWords(w)}${extra ? `, and ${extra} we monitor` : ''}`;
 }
 const wordsOf = (r, f = letter) => { const l = billsOf(r).map(n => f(n, r.h)).filter(x => x?.say), todo = l.find(x => x.mine && x.todo) || l.find(x => x.todo) || l[0]; return !todo ? '' : l.length > 1 && l.every(x => x.filed) ? `All ${l.length} filed` : `${todo.say}${l.length > 1 ? `, and ${l.length - 1} more` : ''}`; };
 const goes = r => r.h.cancelled ? 'Hearing cancelled' : over(r.h) ? M.goers(r.h).join(', ') : M.goSay(r.h) || M.nobodyYet(), names = r => { const l = billsOf(r); return `${M.bill(l[0]).name}, ${l[0]}${l.length > 1 ? ` and ${l.length - 1} more` : ''}`; };
 const goBtn = r => `<button type="button" class="wk-me" ${does('weekgo', r.id)}>I’m going<span class="sr"> to the ${M.time(r.at)} hearing, ${esc(M.roomSay(r.h))}</span></button>`;
 LIST.define('week', {
-  noun: ['hearing', 'hearings'], rows: () => everything().filter(r => !r.watch || monitorOn() && !r.h.cancelled), key: r => r.id, called: r => `${M.when(r.at)}, ${M.stopName(r.h.by)}`, whose: { me: r => r.watch || r.go || r.yours.length > 0 }, title, order: 'when',
+  noun: ['hearing', 'hearings'], rows: () => everything().filter(r => !r.watch || monitorOn() && !r.h.cancelled), key: r => r.id, called: r => `${M.when(r.at)}, ${M.stopName(r.h.by)}`, whose: { me: r => r.watch ? r.all.some(n => M.yoursBill(M.bill(n))) : r.go || r.yours.length > 0, coalitions: r => r.all.some(n => helps().has(n)) }, offers: w => LIST.def('bills').offers(w), title, order: 'when',
   cols: [
     { key: 'when', name: 'Hearing', width: 'clamp(170px,18vw,256px)', phone: 1, cell: r => `<b>${up(M.time(r.at))}</b>, ${esc(M.stopName(r.h.by))}`, sort: r => r.at },
     { key: 'room', name: 'Room', width: 74, cell: r => esc(r.h.room || 'Not set'), sort: r => r.h.room || '' },
@@ -100,12 +102,13 @@ LIST.define('week', {
   ],
   groups: () => ds().map((d, i) => ({ key: String(i), name: `${d.today ? 'Today, ' : ''}${d.name} ${d.n} ${d.month}`, test: r => r.day === i })),
   filters, open: r => ['to', hash(r.id)], none: x => { const e = nothing(x); return [e.say, ...e.go.flat()]; },
-  foot: () => { const n = watched().length; return n ? `<button type="button" class="li-rest wk-watch" aria-expanded="${monitorOn()}" ${does('weekmonitor')}>${monitorOn() ? `Hide the ${count(n, 'hearing', 'hearings')} on bills we only monitor` : `Show ${n} more that nobody goes to, on bills we only monitor`}<i class="fi-chev"></i></button>` : ''; },
+  foot: () => { const mine = LIST.def('week').whose[q().who], n = watched().filter(r => !mine || mine(r)).length;      // under Yours only one's own: the team's nine stood there for everybody
+     return n ? `<button type="button" class="li-rest wk-watch" aria-expanded="${monitorOn()}" ${does('weekmonitor')}>${monitorOn() ? `Hide the ${count(n, 'hearing', 'hearings')} on bills we only monitor` : `Show ${n} more that nobody goes to, on bills we only monitor`}<i class="fi-chev"></i></button>` : ''; },
   sheet: [['Date', r => M.date(r.at)], ['Time', r => up(M.time(r.at))], ['Committee', r => r.h.by.map(c => M.committee(c).full).join(' and ')], ['Room', r => r.h.room || ''], ['Bills', r => billsOf(r).map(n => `${n} ${M.bill(n).name}`).join('; ')], ['Testimony', r => billsOf(r).map(n => { const l = letter(n, r.h); return l?.say ? `${n}: ${l.say}` : ''; }).filter(Boolean).join('; ')], ['Who goes', goes]],
 });
 const asList = () => !APP.phone.matches && (q().as === 'list' || !!q().sort);
 const CHIPS = [{ say: 'Nobody is going', q: { needs: 'nobody' } }, { say: 'Testimony not filed', q: { needs: 'letter' } }]; Object.defineProperty(LIST.def('week'), 'chips', { get: () => at() < 0 ? [] : CHIPS.slice(M.goUnread() ? 1 : 0) });      // in a week that has gone nobody can go any more; and who goes is not counted while it could not be read
-Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put in my calendar', press: ['leaf', 'cal', 'week'] }, { say: named(q()) ? 'Hide the issues' : 'Name each hearing’s issue', press: ['weekissue', ''] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
+Object.defineProperty(LIST.def('week'), 'more', { get: () => [!APP.phone.matches && (asList() ? { say: 'As a calendar', press: ['weekas', ''] } : { say: 'As a list', press: ['weekas', 'list'] }), { say: 'Put hearings in my calendar', press: ['leaf', 'cal', 'week'] }, { say: named(q()) ? 'Hide the issues' : 'Name each hearing’s issue', press: ['weekissue', ''] }, { say: 'Session dates', press: ['leaf', 'help', 'dates'] }].filter(Boolean) });
 
 // ---------- your own dates, from My Plan (R-443) ----------
 // Only for somebody who has a plan, and only on their own page: a plan is not the team's to read. Under Everyone too, so that a hearing and a date of their own can be seen together. For anybody without a plan the list is empty, and nothing is asked for (plan-dates.js).
@@ -141,7 +144,7 @@ const gateSay = g => !g ? '' : /triple/.test(g.id) ? 'A bill sent to three commi
 // ---------- what is due, and what else happened ----------
 const FOR = { file: 'to file', late: 'to file', check: 'to say if it was filed', fix: 'to fix', write: 'to finish', approve: 'to approve', second: 'for second approval', ask: 'to ask for a hearing', vote: 'to ask for a vote', position: 'to choose our position', assign: 'to choose who leads it' };
 const unfolded = new Set(); let reading = '';
-const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.yoursBill(b) : b.position !== 'm' || b.past.length > 0; }, fits = (n, x) => (!x.issue || some(x.issue, v => ofIssue(n, v))) && (!x.coalition || some(x.coalition, v => inCamp(n, v))) && (!x.chamber || M.bill(n).chamber === x.chamber);
+const caresFor = who => n => { const b = M.bill(n); return who === 'me' ? M.yoursBill(b) : b.position !== 'm' || b.past.length > 0; }, fits = (n, x) => (!x.issue || some(x.issue, v => ofIssue(n, v))) && (!x.coalition || some(x.coalition, v => inCamp(n, v))) && (!x.chamber || M.bill(n).chamber === x.chamber) && (x.who !== 'coalitions' || helps().has(n));
 /** everything with a time by which it must be done, and on the days that have gone what came of our bills and what was filed */
 const dues = LIST.per(() => ({ v: (() => { const x = q(), w = at(), from = monday(w), who = x.who === 'me' && !x.coalition ? 'me' : 'all', cares = caresFor(who), me = M.me(), on = e => Object.assign(e, { day: Math.min(4, M.dayOf(e.at) - from) }), gone = w > 0 ? { list: [], state: '' } : happened(cares, from, w < 0 ? from + 7 : Math.min(0, from + 5)); reading = gone.state;
   const own = w < 0 ? M.bills().filter(b => who === 'all' || M.yoursBill(b) || b.past.some(p => p.filer === me)).flatMap(b => b.past.filter(p => M.dayOf(p.t) >= from && M.dayOf(p.t) < from + 7 && (who === 'all' || p.filer === me || M.yoursBill(b))).map(p => ({ type: 'filed', at: p.t, bill: b.number, who: p.h && p.t > time.toT(p.h.scheduled_at) ? p[2] : p.filer }))) : M.week(who === 'me' ? 'mine' : 'all', w).filter(e => e.type === 'job' || e.type === 'capitol');
@@ -159,7 +162,7 @@ function folded(l, day) {
   kinds.forEach((list, kind) => { if (list.length > 3) fold(kind, list, esc(MANY[kind](list.length))); }); return out.join('');
 }
 // The same two words as everywhere (M.lateSays): the Capitol's deadline has passed, or a time of our own.
-const behind = j => !K.isLate(j) ? '' : `<b>${M.isPast(j) ? 'Past the deadline' : 'Behind'}.</b> `;
+const behind = j => !K.isLate(j) ? '' : `<b>${M.isPast(j) ? 'Late' : 'Late by our own day'}.</b> `;
 const by = (e, late) => `${late ? 'Until' : 'By'} ${M.dayOf(e.at) > M.dayOf(ds()[4].t) ? `${esc(M.date(e.at).split(' ')[0])} ` : ''}${clock(e.at)}`;
 function due(e) {
   const b = M.bill(e.bill), name = `<span class="wk-name">${whole(b.name)}, ${nb(esc(e.bill))}</span>`, card = (cls, press, top, what) => `<button type="button" class="wk-due1 ${cls}" data-bills="${esc(e.bill)}" ${does(...press)}><b class="wk-when">${top}</b>${name}${what ? `<span>${what}</span>` : ''}</button>`, bill = ['leaf', 'bill', e.bill];
@@ -174,21 +177,21 @@ function due(e) {
 // ---------- the days ----------
 /** nothing in this week: why, and where to go. say is one sentence, go up to two ways on */
 function nothing(x) {
-  const w = at(), end = lastWeek().v, season = M.season(), h = M.hearings(), filtered = LIST.def('week').filters.some(f => x[f.key]), others = x.who === 'me' && !x.coalition ? LIST.rows('week', { ...x, who: 'all' }).filter(r => !r.watch).length : 0, go = [];
+  const w = at(), end = lastWeek().v, season = M.season(), h = M.hearings(), filtered = LIST.def('week').filters.some(f => x[f.key]), others = x.who !== 'all' && !x.coalition ? LIST.rows('week', { ...x, who: 'all' }).filter(r => !r.watch).length : 0, go = [];
   if (filtered) return { say: 'No hearing is like that.', go: [['Take the filters off', ['li-clear']]] };
   if (x.who === 'me' && !x.coalition && !W.any()) { const [say, ...ways] = W.nothing('week'); return { say, go: [ways.slice(0, 2), ways.slice(2)] }; }
-  const next = h.find(y => weekend(y.at) > w && weekend(y.at) <= end && y.bills.some(n => M.bill(n) && (x.who === 'me' ? yoursIs(n) : oursIs(n))));
+  const next = h.find(y => weekend(y.at) > w && weekend(y.at) <= end && y.bills.some(n => M.bill(n) && (x.who === 'me' ? yoursIs(n) : oursIs(n) && (x.who !== 'coalitions' || helps().has(n)))));
   if (next) go.push([`The next one is ${M.date(next.at)}`, ['weekto', String(weekend(next.at))]]); if (others) go.push([`See everyone’s ${others}`, ['li-who', 'all']]);
   if (season.over && !h.length) return { say: season.opens ? `No hearings are on the calendar. The session opens ${M.date(season.opens)}.` : 'No hearings are on the calendar. The session is over.', go };
-  return { say: w < 0 ? (x.who === 'me' ? 'No hearing was on a bill of yours.' : 'None of our bills had a hearing.') : !h.length ? 'No hearings are posted yet. They are usually posted a few days ahead.' : w > 0 ? 'Nothing is posted yet. Hearings are usually posted a few days ahead.' : x.who === 'me' ? 'None of your bills has a hearing.' : 'None of our bills has a hearing.', go: go.length || w <= 0 ? go : [['See what is ahead', ['to', '#ahead']]] };
+  return { say: w < 0 ? (x.who === 'me' ? 'No hearing was on a bill of yours.' : 'None of our bills had a hearing.') : !h.length ? 'No hearings are posted yet. They are usually posted a few days ahead.' : w > 0 ? 'Nothing is posted yet. Hearings are usually posted a few days ahead.' : x.who === 'all' ? 'None of our bills has a hearing.' : x.who === 'me' ? 'None of your bills has a hearing.' : 'None of your coalitions’ bills has a hearing.', go: go.length || w <= 0 ? go : [['See what is ahead', ['to', '#ahead']]] };
 }
 // What is due stands under its own day too, as one line: a day said "No hearing" while testimony was due that morning (round 2). The line opens all of it.
 const dueOn = i => { const l = dues().v.filter(e => e.day === i && leftToDo([e])), n = l.length; return n ? `<button type="button" class="wk-duein" ${does('weekdue', i)}>${n} due${M.dayOnly(l[0].at) ? '' : `, ${n > 1 ? 'the first ' : ''}by ${tight(clock(l[0].at))}`}</button>` : ''; };
 function days() {
-  const teams = new Set(q().who === 'me' ? LIST.rows('week', { ...q(), who: 'all' }).filter(r => !r.watch).map(r => r.day) : []);      // "No hearing" was read as nobody's
+  const teams = new Set(q().who !== 'all' ? LIST.rows('week', { ...q(), who: 'all' }).filter(r => !r.watch).map(r => r.day) : []);      // "No hearing" was read as nobody's
   const x = q(), w = at(), phone = APP.phone.matches, rows = LIST.rows('week', x), list = x.due ? dues().v : [], given = promises(), d5 = ds(), from = monday(w), whole5 = rows.length + given.length + list.length + d5.filter(d => d.event).length + [0, 1, 2, 3, 4].flatMap(i => mineOn(from + i)).length;
   const day = (d, i) => { const l = [...rows.filter(r => r.day === i).map(r => [r.at, hearing(r)]), ...given.filter(e => e.day === i).map(e => [e.at, promise(e)]), ...mineOn(from + i).map(e => [e.at, mineCard(e)])].sort((a, b) => a[0] - b[0]).map(y => y[1]), dl = list.filter(e => e.day === i), n = rows.some(r => r.day === i && !r.h.cancelled);
-    return `<section class="wk-day${d.today ? ' on' : ''}" aria-labelledby="wd${i}" style="--d:${i + 1}">${d.today ? '<div class="wk-ground"></div>' : ''}<div class="wk-head"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today ? '<span class="wk-tag">Today</span>' : ''}${d.off ? `<span class="wk-tag">${n ? 'No floor session' : 'Recess day'}</span>` : ''}</div><div class="wk-cell">${d.event ? dated(d) : ''}${l.join('') || (d.event || d.off || !whole5 ? '' : `<p class="wk-empty">${teams.has(i) ? 'None of yours' : 'No hearing'}</p>`)}${x.due || w < 0 ? '' : dueOn(i)}</div>${x.due && (dl.length || !phone) ? `<div class="wk-cell due">${phone ? '<h3 tabindex="-1">Due</h3>' : dl.length ? `<h3>${d.name} ${d.n}</h3>` : ''}${folded(dl, i)}</div>` : ''}</section>`; };
+    return `<section class="wk-day${d.today ? ' on' : ''}" aria-labelledby="wd${i}" style="--d:${i + 1}">${d.today ? '<div class="wk-ground"></div>' : ''}<div class="wk-head"><h2 id="wd${i}">${d.name} ${d.n}</h2>${d.today ? '<span class="wk-tag">Today</span>' : ''}${d.off ? `<span class="wk-tag">${n ? 'No floor session' : 'Recess day'}</span>` : ''}</div><div class="wk-cell">${d.event ? dated(d) : ''}${l.join('') || (d.event || d.off || !whole5 ? '' : `<p class="wk-empty">${teams.has(i) ? x.who === 'me' ? 'None of yours' : 'None of these' : 'No hearing'}</p>`)}${x.due || w < 0 ? '' : dueOn(i)}</div>${x.due && (dl.length || !phone) ? `<div class="wk-cell due">${phone ? '<h3 tabindex="-1">Due</h3>' : dl.length ? `<h3>${d.name} ${d.n}</h3>` : ''}${folded(dl, i)}</div>` : ''}</section>`; };
   const end = weekendOf(from + 5), head = x.due && !phone ? `<h2 class="wk-duehead" tabindex="-1">${list.length ? dueSay(w) : w < 0 ? 'Nothing else happened with these bills' : 'Nothing is due'}</h2>` : '', empty = rows.length ? '' : (e => `<div class="wk-none"><p>${esc(e.say)}</p>${e.go.length ? `<div>${e.go.map(([say, press]) => `<button type="button" class="btn second small" ${does(...press)}>${esc(say)}${K.line('next', 24)}</button>`).join('')}</div>` : ''}</div>`)(nothing(x));
   dues();      // says in `reading` whether what happened could be read
   const first = isWeekend() && !w ? weekendOf(time.monday() - 2, true) : '', notes = [isWeekend() && !w && 'It is the weekend. These are the days from Monday.', (x.due || w < 0) && reading === 'fail' && 'What the Capitol did on these days could not be read just now.', x.due && reading === 'wait' && w < 0 && 'Getting that week', mineOf.failed && 'The dates in your plan could not be read just now.'].filter(Boolean).map(s => `<p class="wk-note">${s}</p>`).join('');
@@ -242,9 +245,14 @@ export function events(h, bills = h.bills.filter(oursIs)) {
 // A line of such a file is at most 75 bytes long; a longer one goes on in the next, after a space.
 const fold = s => { const out = []; let l = ''; for (const c of s) { if (new TextEncoder().encode(l + c).length > (out.length ? 74 : 75)) { out.push(l); l = ''; } l += c; } return [...out, l].join('\r\n '); };
 export const calendar = l => ['BEGIN:VCALENDAR', 'VERSION:2.0', 'PRODID:-//HIPHI//Bill Tracker//EN', 'CALSCALE:GREGORIAN', ...l.flat(), 'END:VCALENDAR'].map(fold).join('\r\n');
-const forFile = id => id === 'week' ? LIST.rows('week', LIST.q('week')).filter(r => !r.watch && ahead(r)).map(r => [r.h, billsOf(r)]) : [M.hearing(id)].filter(h => h && !h.cancelled && !over(h)).map(h => [h, undefined]);
-U.panel('cal', id => { const l = forFile(id).map(([h, b]) => [h, events(h, b)]), dueToo = l.filter(x => x[1].some(s => /^UID:.*-due@/.test(s))).length;
-  return { title: 'Put in my calendar', html: !l.length ? U.empty(id === 'week' ? 'No hearing of this week is still to come.' : 'This hearing is over, or was called off.') : `<ul class="wk-cal">${l.map(([h]) => `<li><b>${esc(up(M.when(h.at)))}</b> ${esc(M.stopName(h.by))}, ${esc(M.roomSay(h))}</li>`).join('')}</ul><p>${dueToo ? `The file holds ${l.length === 1 ? 'the hearing' : `the ${l.length} hearings`} and ${dueToo === 1 ? 'the time its testimony is due' : `the ${dueToo} times testimony is due`}, with a reminder two hours before. ` : ''}Open it on your phone or laptop and your calendar takes it in.</p><p>Times can change, and the file does not follow them: check the bill before you go. If you see the team’s “HIPHI Hearings” calendar, they may be there already.</p>`,
+// 'week': the hearings as Week shows them now; 'week:all' and 'week:coalitions': those, whoever looks.
+const weekOf = id => /^week/.test(id || ''), whoseFile = id => id.split(':')[1] || LIST.q('week').who;
+const forFile = id => weekOf(id) ? LIST.rows('week', id === 'week' ? LIST.q('week') : { who: whoseFile(id) }).filter(r => !r.watch && ahead(r)).map(r => [r.h, billsOf(r, id === 'week' ? q() : { who: whoseFile(id) })]) : [M.hearing(id)].filter(h => h && !h.cancelled && !over(h)).map(h => [h, undefined]);
+U.panel('cal', id => { const l = forFile(id).map(([h, b]) => [h, events(h, b)]), dueToo = l.filter(x => x[1].some(s => /^UID:.*-due@/.test(s))).length, who = weekOf(id) ? whoseFile(id) : '', few = k => forFile(k).length;
+  // Nothing of one's own: said as it is, with the hearings there are and whose they are.
+  const ways = l.length || !who ? [] : [who !== 'coalitions' && LIST.def('week').offers('coalitions') && few('week:coalitions') && [`Your coalitions’ ${few('week:coalitions')}`, 'week:coalitions'], who !== 'all' && few('week:all') && [`Everyone’s ${few('week:all')}`, 'week:all']].filter(Boolean);
+  const none = who === 'me' ? M.hearings().some(h => h.bills.some(n => M.bill(n) && yoursIs(n)) && weekend(h.at) === at()) ? `Your hearings ${inWords(at())} are over.` : `None of your bills has a hearing ${inWords(at())}.` : who === 'coalitions' ? 'None of your coalitions’ hearings is still to come.' : 'No hearing of this week is still to come.';
+  return { title: weekOf(id) ? 'Put hearings in my calendar' : 'Put in my calendar', sub: l.length && who ? `${C.whose(who)} ${count(l.length, 'hearing', 'hearings')} ${inWords(at())}` : '', html: !l.length ? `<p>${who ? none : 'This hearing is over, or was called off.'}</p>${ways.length ? `<div class="wk-calways">${ways.map(([say, to]) => `<button type="button" class="btn second small" ${does('leaf', 'cal', to)}>${esc(say)}${K.line('next', 24)}</button>`).join('')}</div>` : ''}` : `<ul class="wk-cal">${l.map(([h]) => `<li><b>${esc(up(M.when(h.at)))}</b> ${esc(M.stopName(h.by))}, ${esc(M.roomSay(h))}</li>`).join('')}</ul><p>${dueToo ? `The file holds ${l.length === 1 ? 'the hearing' : `the ${l.length} hearings`} and ${dueToo === 1 ? 'the time its testimony is due' : `the ${dueToo} times testimony is due`}, with a reminder two hours before. ` : ''}Open it on your phone or laptop and your calendar takes it in.</p><p>Times can change, and the file does not follow them: check the bill before you go. If you see the team’s “HIPHI Hearings” calendar, they may be there already.</p>`,
     foot: l.length ? `<button type="button" class="btn main" ${does('weekfile', id)}>Save the file${K.line('next', 28)}</button>` : '' }; });
-APP.verbs.weekfile = id => { const l = forFile(id), a = document.createElement('a'), name = id === 'week' ? `hiphi-hearings-${time.ymd(time.T(Math.max(0, monday(at())), 12))}.ics` : `hiphi-hearing-${time.ymd(l[0]?.[0].at || 0)}.ics`; if (!l.length) return;
+APP.verbs.weekfile = id => { const l = forFile(id), a = document.createElement('a'), name = weekOf(id) ? `hiphi-hearings-${time.ymd(time.T(Math.max(0, monday(at())), 12))}.ics` : `hiphi-hearing-${time.ymd(l[0]?.[0].at || 0)}.ics`; if (!l.length) return;
   a.href = URL.createObjectURL(new Blob([calendar(l.map(([h, b]) => events(h, b)))], { type: 'text/calendar;charset=utf-8' })); a.download = name; a.click(); setTimeout(() => URL.revokeObjectURL(a.href), 1e4); APP.close(); APP.tell(`${count(l.length, 'hearing', 'hearings')} in ${name}`); };

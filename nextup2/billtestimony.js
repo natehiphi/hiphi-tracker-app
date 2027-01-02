@@ -101,7 +101,7 @@ export function draw(n) {
 // The link is a box of its own above "Mark as filed", empty most of the time, and it never holds up filing. It goes with the step that files, since the tracker has no later one that saves it.
 const linkOf = id => String(K.drafts[`filed:${id}`] || '').trim(), LINK = /^https:\/\/\S+$/i;
 /** the box, or the small press that opens it */
-export const linkBox = j => !/^(file|late)$/.test(j.kind) || !j.d ? '' : !K.open.has(`filed:${j.id}`) && !linkOf(j.id) ? `<button type="button" class="p-quiet" ${does('billtestimony-link', j.id)}>Add the Capitol’s confirmation link</button>`
+export const linkBox = j => !/^(file|late)$/.test(j.kind) || !j.d ? '' : !K.open.has(`filed:${j.id}`) && !linkOf(j.id) ? `<button type="button" class="p-quiet" ${does('billtestimony-link', j.id)}>Add the Capitol’s confirmation link<span class="bp-onlynow">It can only be added before you mark it as filed</span></button>`
   : `<div class="billpage-link"><label for="billpage-filed">Confirmation link, if the Capitol gave one</label><input id="billpage-filed" type="url" autocomplete="off" placeholder="https://" data-draft="${esc(`filed:${j.id}`)}" value="${esc(K.drafts[`filed:${j.id}`] || '')}"></div>`;
 Object.assign(APP.verbs, {
   'billtestimony-link': id => { K.open.add(`filed:${id}`); APP.draw(); document.getElementById('billpage-filed')?.focus(); },

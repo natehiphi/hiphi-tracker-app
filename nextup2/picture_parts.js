@@ -4,7 +4,6 @@
 import { S } from '../staff6/data.js';
 import * as M from './m.js';
 import * as C from './count.js';
-import { camps, campSlug } from './links.js';
 import { KIT as K } from './kit.js';
 import { LIST } from './list.js';
 import { nameOf, toApprove } from './picture_own.js';
@@ -17,8 +16,7 @@ export const part = (k, rows, n, href, where, none, name = nameOf(k)) => `<secti
 const list = (id, q) => LIST.rows(id, q), address = (id, q) => `#${id}?${new URLSearchParams(q)}`;
 
 // ---------- whose ----------
-// Week and Legislators know yours and everyone's. A coalition's are everyone's with the coalition, or its committees, as the filter.
-const slugs = () => { const on = C.helped(); return camps().filter(c => on.has(c.id)).map(campSlug).join(','); };
+// Legislators and Committees know yours and everyone's. A coalition's are everyone's with its committees as the filter.
 const codes = l => [...new Set(l.filter(b => b.stage === 'second').flatMap(b => b.at))];
 /** the hearings to come of these bills, the first of them first */
 const coming = (l, f = () => true) => { const on = new Set(l.map(b => b.number)), now = M.now(); return M.hearings().filter(h => h.at > now && h.bills.some(n => on.has(n)) && f(h)).sort((a, b) => a.at - b.at); };
@@ -31,7 +29,7 @@ function approve() {
   return part('approve', rows, whole ? l.length : 0, same ? address('bills/testimony', q) : '#next-up/all', same ? 'Testimony' : 'everything with you', 'Nothing waits for your approval.');
 }
 function hearings(who) {
-  const q = who === 'coalitions' ? { who: 'all', coalition: slugs() } : { who }, all = list('week', q), now = M.now(), l = all.filter(r => !r.h.cancelled && r.at > now).sort((a, b) => a.at - b.at);
+  const q = { who }, all = list('week', q), now = M.now(), l = all.filter(r => !r.h.cancelled && r.at > now).sort((a, b) => a.at - b.at);
   return part('hearings', l.map(r => row(`#hearing/${r.id}`, `${esc(up(M.when(r.at)))}, ${esc(M.stopName(r.h.by))}`, [cell('week', 'bills', r), cell('week', 'who', r)])), all.length, address('week', q), 'Week', all.length ? 'No more hearings this week.' : 'No hearing this week.');
 }
 const legs = who => {

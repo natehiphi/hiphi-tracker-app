@@ -40,7 +40,7 @@ def as_drawn(p):
     t = Practice(p, '#bill/HB1523'); s = t.text()
     ok(t.text('#v-bill .ln-say') == 'Senate Transportation hears it tomorrow at 3:00 PM, room 229. Nobody is going yet. I’m going', 'one sentence says where it stands, and who goes', t.text('#v-bill .ln-say'))
     ok(t.text('.billpage-job').startswith('Approve Kevin’s testimony By 11:00 AM today') and 'Read the testimony' in t.text('.billpage-job'), 'the job, until when, and one button', t.text('.billpage-job')); ok(t.pg.locator('.billpage-job svg.pic, .billpage-job .pic').count() == 0, 'and no clock in it')
-    ok(t.js(f"() => [...document.querySelectorAll('#v-bill .ln-facts button')].map(e => e.innerText.trim())") == ['We support it', 'Patti leads', 'Follow', 'More'], 'what can be changed is four buttons')
+    ok(t.js(f"() => [...document.querySelectorAll('#v-bill .ln-facts button')].map(e => e.innerText.trim())") == ['We support it', 'Patti leads', 'Follow', 'This bill'], 'what can be changed is four buttons')
     ok(t.js("() => [...document.querySelectorAll('.ln-row b')].map(e => e.innerText.trim())") == ['Testimony', 'Talking points', 'Messages', 'Who decides next', 'To do', 'History and facts'], 'five lines, and a sixth where somebody has a to-do')
     n = t.js("async () => { const { KIT } = await import('/nextup2/kit.js'), M = window.__nextup.M; return M.bills().find(b => b.stage === 'second' && b.position > 0 && !KIT.todosOn(b.number).length).number; }"); t.go(n); ok('To do' not in t.js("() => [...document.querySelectorAll('.ln-row b')].map(e => e.innerText.trim())"), 'and none of it where nobody has one', n); t.go('HB 1523')
     ok(t.pg.locator('.pa-full li').count() == 6 and 'Pass by Mon 30 March' in t.text('.pa-full'), 'six stops, and until when it must be through the one it is at')
@@ -53,7 +53,7 @@ def as_drawn(p):
 def phone(p):
     """a phone: the same, each line a page of its own, Follow inside More"""
     for w, h in ((390, 844), (360, 740)):
-        t = Practice(p, '#bill/HB1523', w=w, h=h); ok(t.js("() => [...document.querySelectorAll('#v-bill .ln-facts button')].map(e => e.innerText.trim())") == ['Support', 'Patti leads', 'More'], f'{w}: three buttons', t.text('#v-bill .ln-facts'))
+        t = Practice(p, '#bill/HB1523', w=w, h=h); ok(t.js("() => [...document.querySelectorAll('#v-bill .ln-facts button')].map(e => e.innerText.trim())") == ['Support', 'Patti leads', 'This bill'], f'{w}: three buttons', t.text('#v-bill .ln-facts'))
         ok(t.pg.locator('.pa-bar').is_visible() and 'Senate, pass by Mon 30 March' in t.text('.pa-bar'), f'{w}: the way is one line', t.text('.pa-bar')); ok(t.wide() and not t.small(44), f'{w}: nothing sideways, every button 44 high', t.small(44)); t.shot('phone')
         m = t.menu(2); ok(m[0].startswith('Follow') and len(m) <= 7, f'{w}: Follow stands first in More, seven lines at the most', m); t.pg.keyboard.press('Escape')
         t.pg.locator('.pa-bar').click(); t.till("document.querySelector('.facts-way')", 'the way in a panel'); ok('Senate Transportation' in t.text('#leaf'), f'{w}: a press tells each stop'); t.pg.keyboard.press('Escape')

@@ -22,14 +22,14 @@ const { esc, does } = K;
 
 export const KEY = 'own_views';
 const PAGES = [['picture', 'Big Picture'], ['bills', 'Bills'], ['issues', 'Issues'], ['testimony', 'Testimony'], ['week', 'Week'], ['ahead', 'Ahead'], ['legislators', 'Legislators'], ['committees', 'Committees']];
-const BY_COALITION = /^(picture|bills)$/;      // the two that can show the bills of the coalitions somebody helps
+const BY_COALITION = /^(picture|bills|week)$/;      // the ones that can show the bills of the coalitions somebody helps
 const pageOf = p => String(p || '').replace(/^bills\//, '').split('/')[0], nameOf = p => PAGES.find(x => x[0] === p)?.[1] || '';      // 'bills/issues' is a list's name for it, 'picture/yours' an address
 
 // ---------- what a page opens with ----------
 const plain = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, saved = () => plain(plain(D.own(KEY)).opens);
 /** any(): whether this person leads or follows a bill of this year, also one that has stopped */
 export const any = () => M.bills().some(b => b.year === M.state().year && M.yoursBill(b));
-// Somebody who helps a coalition and leads and follows nothing that moves has its bills for their own: on the two pages that can show them, by name. Whoever helps all coalitions has that list already: Everyone (bills.js).
+// Somebody who helps a coalition and leads and follows nothing that moves has its bills for their own: on the pages that can show them, by name. Whoever helps all coalitions has that list already: Everyone (bills.js).
 const camp = () => { const d = LIST.def('bills'); return d?.offers?.('coalitions') ? d.whose.coalitions : null; };
 const usual = p => { const c = BY_COALITION.test(p) && camp(); if (!c) return 'me'; const x = C.season(), l = who => x.key === 'session' ? C.ours(who) : C.every(x.year, who); return !l('me').length && l('all').some(c) ? 'coalitions' : 'me'; };
 const choices = p => ['me', ...(BY_COALITION.test(p) && camp() ? ['coalitions'] : []), 'all'];
@@ -57,7 +57,7 @@ APP.saves('whose-set');      // not the quiet button: on a phone it lies a finge
 
 const SWITCH = { picture: 'picture-who', ahead: 'aheadof' };      // the press of the page's own switch; a list's is li-who
 // For whoever leads and follows nothing the second way is to bills: those of the coalitions they help, or the ones they could follow. On Bills itself that is the first way already.
-export const nothing = (page, say) => [any() ? say : 'You lead or follow no bills yet.', 'See everyone’s', [SWITCH[pageOf(page)] || 'li-who', 'all'], ...(any() || pageOf(page) === 'bills' ? [] : camp() ? ['See your coalitions’ bills', ['to', '#bills?who=coalitions']] : ['Find bills to follow', ['to', '#bills?who=all']])];
+export const nothing = (page, say) => [any() ? say : 'You lead or follow no bills yet.', 'See everyone’s', [SWITCH[pageOf(page)] || 'li-who', 'all'], ...(any() || pageOf(page) === 'bills' ? [] : camp() ? ['Open your coalitions’ bills', ['to', '#bills?who=coalitions']] : ['Find bills to follow', ['to', '#bills?who=all']])];
 
 // ---------- My views ----------
 U.panel('my-views', () => {

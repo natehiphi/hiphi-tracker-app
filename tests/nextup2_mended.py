@@ -201,7 +201,7 @@ def found(p):
 @test
 def away_counts(p):
     """who could take the work: the number each has now is the one that stands everywhere else"""
-    t = P.Page(p, '#next-up', me='NT'); t.pg.keyboard.press('/'); t.pg.keyboard.type('say that i am away'); t.see('#find-list [role=option]', 'Say that I am away'); t.pg.locator('#find-list [role=option]', has_text='Say that I am away').first.click(); ok(t.see('#away-to'), 'Find: “Say that I am away” opens the form'); l = t.js("async () => { " + S_ + " return [...document.querySelectorAll('#away-to option')].filter(o => o.value).map(o => [o.textContent, +(/(\\d+) jobs?/.exec(o.textContent)?.[1] || 0), M.jobCount(M.nameOfId(o.value))]); }"); ok(len(l) > 2 and all(a == b for _, a, b in l), 'away: each person’s number is the same as under Team', l); t.b.close()
+    t = P.Page(p, '#next-up', me='NT'); t.pg.keyboard.press('/'); t.pg.keyboard.type('say that i am away'); t.see('#find-list [role=option]', 'I am away'); t.pg.locator('#find-list [role=option]', has_text='I am away').first.click(); ok(t.see('#away-to'), 'Find: “Say that I am away” opens the form'); l = t.js("async () => { " + S_ + " return [...document.querySelectorAll('#away-to option')].filter(o => o.value).map(o => [o.textContent, +(/(\\d+) jobs?/.exec(o.textContent)?.[1] || 0), M.jobCount(M.nameOfId(o.value))]); }"); ok(len(l) > 2 and all(a == b for _, a, b in l), 'away: each person’s number is the same as under Team', l); t.b.close()
 
 @test
 def practice_keeps(p):

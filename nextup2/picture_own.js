@@ -11,6 +11,7 @@ import { camps } from './links.js';
 import { KIT as K } from './kit.js';
 import { APP } from './app.js';
 import * as W from './whose.js';
+import { monday } from './time.js';
 const { esc, does, line } = K, KEY = 'own_views', PAGE = 'picture', VIEWS = ['me', 'coalitions', 'all'];
 export const WHOSE = { me: 'Yours', coalitions: 'Your coalitions', all: 'Everyone' };      // the words of the lists (list.js)
 const BILLS = { me: 'your bills', coalitions: 'your coalitions’ bills', all: 'everyone’s bills' };
@@ -46,7 +47,9 @@ export const bare = who => { if (who !== 'me') return false; const x = C.season(
 const clean = o => o && typeof o === 'object' && !Array.isArray(o) ? o : {}, saved = () => clean(clean(D.own(KEY))[PAGE]);
 /** parts(who): every part that is on, in order. At risk is always the first */
 const parts = who => { const l = saved()[who]; return ['risk', ...new Set((Array.isArray(l) ? l : usual(who)).filter(k => k !== 'risk' && Object.hasOwn(PARTS, k) && may(k)))]; };
-const rests = k => !!PARTS[k].season && C.season().key !== 'session', waits = k => k === 'approve' ? toApprove().length > 0 : k === 'with' && C.withYou().length > 0;
+const rests = k => !!PARTS[k].season && C.season().key !== 'session', goesTo = () => { const now = M.now(), me = M.meId(); return M.hearings().some(h => h.at > now && M.dayOf(h.at) < monday() + 7 && M.goingTo(h).includes(me)); };
+// A part that has something for this person is there also where they lead and follow nothing: a job, what waits for a yes, a hearing they said they go to.
+const waits = k => k === 'approve' ? toApprove().length > 0 : k === 'with' ? C.withYou().length > 0 || (x => !!(x.wait.length || x.due || x.todo.length || x.asks.length || x.go))(K.besides()) : k === 'hearings' && goesTo();
 // Somebody whose bills have all stopped still sees that: what moved stays.
 const idle = (k, who) => bare(who) && !waits(k) && !(k === 'moved' && C.every(C.season().year, who).length);
 /** shown(who): the ones that are on the page now: without those that make no sense in this part of the year, and an approval only while one waits. An address that asks what moved since a day shows it, also where it was switched off */
@@ -57,7 +60,11 @@ const changed = who => parts(who).join() !== ['risk', ...usual(who)].join();
 const keep = (who, l, say) => K.stay(() => D.setOwn(KEY, o => { const all = { ...clean(o) }, mine = { ...clean(all[PAGE]) }; if (!l || l.join() === usual(who).join()) delete mine[who]; else mine[who] = l; if (Object.keys(mine).length) all[PAGE] = mine; else delete all[PAGE]; return all; }, say));
 // Yours or Everyone is a look: the page turns at once, it holds for this visit, and nothing is saved. To keep it there is the quiet button beside it (whose.js).
 APP.verbs['picture-who'] = k => { if (!VIEWS.includes(k)) return; W.look(PAGE, k); APP.at.v === 'picture' ? APP.set({ q: { ...APP.at.q, who: k } }) : APP.to(`#picture?${new URLSearchParams({ ...APP.at.q, who: k })}`); APP.say(document.querySelector('main>.view:not([hidden]) h1')?.textContent || ''); };
-APP.verbs['picture-part'] = k => { const who = view(), l = parts(who).slice(1), on = l.includes(k); return keep(who, on ? l.filter(x => x !== k) : [...l, k], `“${nameOf(k, who)}” is ${on ? 'off' : 'on'} your page`); };
+/** when a part that is on, and has nothing to show now, comes onto the page: '' when it is there already */
+const comes = (k, who) => rests(k) ? 'during the session' : k === 'approve' && !waits(k) ? 'when something waits' : k === 'with' && !waits(k) && bare(who) ? 'when something is with you' : idle(k, who) ? 'once you have bills' : '';
+// Switched off, a part stays in its place in the panel until that is shut: the next one slid under the finger, and the press on it was held as if it had been meant for the one before.
+const gone = new Map(), inSight = () => { const e = document.getElementById('leaf'); return !!e && !e.hidden && !!e.querySelector('.picown'); };
+APP.verbs['picture-part'] = k => { const who = view(), l = parts(who).slice(1), on = l.includes(k); if (on) gone.set(k, l.slice(l.indexOf(k) + 1)); else gone.delete(k); return keep(who, on ? l.filter(x => x !== k) : [...l, k], `“${nameOf(k, who)}” ${on ? 'is off your page' : comes(k, who) ? `comes onto your page ${comes(k, who)}` : 'is on your page'}`); };
 /** the part it changes places with: the next one up or down that stands under or over it on the page */
 const beside = (l, k, way) => { const g = l.filter(x => x !== 'risk' && (!two || isRight(x) === isRight(k))); return g[g.indexOf(k) + (way === 'up' ? -1 : 1)]; };
 APP.verbs['picture-move'] = (k, way) => { const who = view(), l = parts(who).slice(1), o = l.includes(k) && beside(l, k, way); if (!o) return; const i = l.indexOf(k), j = l.indexOf(o); [l[i], l[j]] = [l[j], l[i]]; return keep(who, l, `“${nameOf(k, who)}” is ${way === 'up' ? 'higher up' : 'further down'} now`); };
@@ -67,12 +74,14 @@ APP.verbs['picture-was'] = () => keep(view(), null, 'The page is as it was');
 
 // ---------- Change this page ----------
 U.panel('picture-own', () => {
-  const who = view(), on = parts(who), off = Object.keys(PARTS).filter(k => !on.includes(k) && may(k)), say = k => rests(k) ? 'Shows during the session' : PARTS[k].note || (idle(k, who) && k !== 'with' ? 'Shows once you have bills' : '');
+  if (!inSight()) gone.clear();
+  const who = view(), on = parts(who), here = on.slice(); [...gone].reverse().forEach(([k, after]) => { if (on.includes(k) || !may(k)) return; const i = here.findIndex(x => after.includes(x)); here.splice(i < 0 ? here.length : i, 0, k); });
+  const off = Object.keys(PARTS).filter(k => !here.includes(k) && may(k)), say = k => rests(k) ? 'Shows during the session' : PARTS[k].note || (idle(k, who) && k !== 'with' ? 'Shows once you have bills' : '');
   const move = (k, way, end) => `<button type="button" class="picown-move" ${does('picture-move', k, way)} aria-label="Move ${esc(nameOf(k, who))} ${way}"${end ? ' aria-disabled="true"' : ''}>${line(way, 24)}</button>`;
   const row = k => { const i = on.includes(k); return `<li data-part="${k}"><div><b>${esc(nameOf(k, who))}</b>${say(k) ? `<span>${esc(say(k))}</span>` : ''}</div>${k === 'risk' ? '' : `${i ? `<span class="picown-moves">${move(k, 'up', !beside(on, k, 'up'))}${move(k, 'down', !beside(on, k, 'down'))}</span>` : ''}<button type="button" role="switch" class="p-sw" aria-checked="${i}" aria-label="${esc(nameOf(k, who))}" ${does('picture-part', k)}><i></i><span>${i ? 'On' : 'Off'}</span></button>`}</li>`; };
   const part = (h, l) => l.length ? `<section><h2>${h}</h2><ul class="s2-switches">${l.map(row).join('')}</ul></section>` : '';
   const views = `<button type="button" class="picture-go picown-views" ${does('leaf', 'my-views', '')}>My views: what each page opens with${line('next', 24)}</button>`;
-  return { title: 'Change this page', sub: `The page with ${BILLS[who]}`, html: `<div class="picown">${two ? part('On the left', on.filter(k => !isRight(k))) + part('On the right', on.filter(isRight)) : part('On the page', on)}${part('Not on the page', off)}<div class="picown-foot">${changed(who) ? `<button type="button" class="btn second" ${does('picture-was')}>As it was</button>` : ''}${views}</div></div>` };
+  return { title: 'Change this page', sub: `The page with ${BILLS[who]}`, html: `<div class="picown">${two ? part('On the left', here.filter(k => !isRight(k))) + part('On the right', here.filter(isRight)) : part('On the page', here)}${part('Not on the page', off)}<div class="picown-foot">${changed(who) ? `<button type="button" class="btn second" ${does('picture-was')}>As it was</button>` : ''}${views}</div></div>` };
 });
 /** the quiet button that opens it */
 export const change = () => `<button type="button" class="picture-go picown-open" ${does('leaf', 'picture-own', '')}>Change this page</button>`;

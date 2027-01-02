@@ -162,7 +162,7 @@ def the_teams_day_on_a_phone(p):
 @test
 def a_saved_list_open(p):
     """small: renaming or removing it stood only at the foot of the filter"""
-    t = Copy(p); t.to('#bills?who=all&hearing=have', '.li-r'); mod(t.pg, 'nextup2/data2.js', "await m.saveList('bills', 'With a hearing', { who: 'all', hearing: 'have' }); APP.draw();"); t.press(f'{V} .li-do button', 'More'); s = t.text('#u-menu'); ok('Rename this list' in s and 'Remove this list' in s, 'both stand in More while it is open', s)
+    t = Copy(p); t.to('#bills?who=all&hearing=have', '.li-r'); mod(t.pg, 'nextup2/data2.js', "await m.saveList('bills', 'With a hearing', { who: 'all', hearing: 'have' }); APP.draw();"); t.press(f'{V} .li-do button', 'This list'); s = t.text('#u-menu'); ok('Rename this list' in s and 'Remove this list' in s, 'both stand in More while it is open', s)
     t.press('#u-menu button', 'Rename this list'); i = t.pg.locator(f'{V} .fi-form input').first; b = i.bounding_box(); ok(i.input_value() == 'With a hearing' and b and b['y'] < 860 and i.evaluate('e => e === document.activeElement'), 'Rename opens the box for its name, in sight, and the keyboard is in it', [i.input_value(), b]); t.done('saved list')
 
 # --- more checks are put in above this line ---

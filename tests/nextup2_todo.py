@@ -47,7 +47,7 @@ def later_and_lines(p):
         t = Practice(p, who, size); shown = t.pg.evaluate("() => [...document.querySelectorAll('#v-next-up .nx-one [data-k^=\"job:\"], #v-next-up .nx-side [data-j]')].map(e => e.dataset.j || e.dataset.k.slice(4))")
         l = t.js("return M.nextUp().map(j => j.id)"); ok(len(shown) <= 3, f'{who} {size[0]}: one job, and at most two after it', shown); t.shot(f'{who}-{size[0]}')
         said = t.text('#v-next-up .nx-all'); today = t.pg.evaluate("async () => { const C = await import('/nextup2/count.js'); return [C.withYou().length, C.today().length]; }")
-        ok(said == 'All with you' if not today[0] else re.search(r'(\d+) with you', said).group(1) == str(today[0]) and ('none due today' in said if not today[1] else 'due today' in said), f'{who} {size[0]}: the line under them says how many there are, and how many today', [said, today])
+        ok(said == 'All with you' if not today[0] else re.search(r'(\d+) with you', said).group(1) == str(today[0]) and (('none due today' in said or 'to-do' in said and 'due now' in said) if not today[1] else 'due today' in said), f'{who} {size[0]}: the line under them says how many there are, and how many today', [said, today])
         t.press('#v-next-up .nx-all', 700); n = t.pg.locator('#leaf .wy-row, #leaf li').count(); ok(n >= len(l), f'{who} {size[0]}: and it opens all of them', [n, len(l)])
         t.done(f'later {who} {size[0]}')
 

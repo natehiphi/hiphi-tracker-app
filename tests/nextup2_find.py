@@ -81,7 +81,7 @@ def outside(p):
 @test
 def empty(p):
     """before a word is typed: People, what one can do, and help, on a laptop under the box and on a phone as a page"""
-    t = Practice(p); t.pg.keyboard.press('/'); t.wait("!document.querySelector('#find-list').hidden"); g = dict(t.groups()); ok(g.get('People') == ['Legislators', 'Committees', 'Team', 'Coalitions'] and 'Say that I am away' in g.get('Do', []) and 'How do I…' in g.get('Help', []), 'laptop: the same as drawn', g); t.shot('find-empty'); t.done('empty')
+    t = Practice(p); t.pg.keyboard.press('/'); t.wait("!document.querySelector('#find-list').hidden"); g = dict(t.groups()); ok(g.get('People') == ['Legislators', 'Committees', 'Team', 'Coalitions'] and 'I am away' in g.get('Do', []) and 'How do I…' in g.get('Help', []), 'laptop: the same as drawn', g); t.shot('find-empty'); t.done('empty')
     for w, h in ((390, 844), (360, 740)):
         t = Practice(p, w=w, h=h, at='#find'); s = t.text('#v-find'); ok(all(x in s for x in ('Legislators', 'Coalitions', 'Write down a talk', 'I am away', 'Help and keys')) and 'Supporters' not in s, f'phone {w}: More has them all, and Supporters only for admins', s); t.type('housing'); x = t.pg.evaluate("[document.documentElement.scrollWidth, innerWidth, ...[...document.querySelectorAll('#find-list :is(button, a)')].filter(e => e.getBoundingClientRect().height < 43.5).map(e => e.textContent)]"); ok(x[0] <= x[1] and len(x) == 2, f'phone {w}: nothing hangs out, a thumb’s height', x); t.shot(f'find-phone-{w}'); t.done(f'phone {w}')
 

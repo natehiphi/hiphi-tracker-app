@@ -32,3 +32,4 @@
   .billpage-way{gap:var(--s3)}.billpage-way button{min-width:44px}.billpage-job{padding:var(--s4) var(--s5) var(--s5)}.billpage-job h2.d{font-size:var(--t4)}
   .billpage-chairs li{min-height:44px}.billpage-link1{padding:13px 0;margin:-13px 0}.ln-say .billpage-link1{padding:10.5px 0;margin:-10.5px 0}      /* two names one under the other in a sentence: the middle of each stays its own */
 }
+.bp-onlynow{display:block;font-weight:400}

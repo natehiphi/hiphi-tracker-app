@@ -74,3 +74,4 @@
 /* beside the list a long email address wraps, and its mark stays in the column */
 .li-side dd .p-copy{max-width:100%;text-align:left}.li-side dd .p-copy>span{min-width:0;overflow-wrap:anywhere;white-space:normal}
 @media (max-width:999px){.people-tops .u-tops{flex-wrap:wrap;overflow:visible;gap:0 18px;padding-block:2px}.people-tops .u-tops :is(a,button){min-height:44px}.pn-known .p-quiet{min-height:44px}}
+.people-teamtop{display:flex;align-items:center;justify-content:space-between;gap:var(--s4)}

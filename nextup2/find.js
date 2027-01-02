@@ -28,7 +28,7 @@ const PLACES = [
   ['bills/testimony', 'All testimony', () => 'Where all testimony stands, and earlier ones', 'testimony letters all written approve approval waiting filed earlier past reuse'],
   ['legislators', 'Legislators', () => allOf(), 'legislators directory senate house where they stand'],
   ['committees', 'Committees', () => 'Chair, members, hearings and our bills', 'committees committee chairs chair members list'],
-  ['ahead', 'What is ahead', () => '', 'ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
+  ['ahead', 'Ahead', () => 'What comes after this week', 'what is ahead draft next letter coming up later next week month plan future upcoming prepare letters'],
   ['picture', 'Big Picture', () => 'Where we stand', 'big picture overview where do we stand risk at risk everybody'],
   ['bills/issues', 'Issues', () => 'Our bills by issue', 'issues issue topics subjects'],
   ['team', 'Team', () => 'Who we are, and what each has now', 'team teammates colleagues staff people more'],
@@ -82,8 +82,8 @@ export const supporters = q => {
 // ---------- things to do ----------
 const has = (kind, id) => !!APP[kind][id];      // a panel or a press that another page brings: offered only where it is there
 /** what can be done from here with nothing typed */
-export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'Say that I am away', press: ['away-me'] },
-  { type: 'act', id: 'cal', title: 'Put in my calendar', sub: 'This week’s hearings', press: ['leaf', 'cal', 'week'] }, { type: 'act', id: 'issue', title: 'New issue', press: ['leaf', 'issue-new', ''] }].filter(Boolean);
+export const DO = () => [has('places', 'talk') && { type: 'act', id: 'talk', title: 'Write down a talk', press: ['leaf', 'talk', ''] }, has('places', 'update') && { type: 'act', id: 'update', title: 'Write an update', press: ['leaf', 'update', ''] }, M.can.away && { type: 'act', id: 'away', title: 'I am away', press: ['away-me'] },
+  { type: 'act', id: 'cal', title: 'Put hearings in my calendar', sub: 'This week’s, as one file', press: ['leaf', 'cal', 'week'] }, { type: 'act', id: 'issue', title: 'New issue', press: ['leaf', 'issue-new', ''] }].filter(Boolean);
 // What only an admin does, by the words people have for it. Each opens the very place in Setup.
 const ADMIN = [['add', 'Add a person', 'new teammate staff account somebody joins hire invite', ['setup-add']], ['signin', 'Make a sign-in link', 'signin sign in login log in password cannot get in account', ['to', '#setup/team?show=signin']], ['leave', 'Somebody leaves the team', 'leaving hand over turn off account remove person quit', ['to', '#setup/team']],
   ['days', 'The session’s days', 'session days dates deadlines calendar recess holidays crossover', ['leaf', 'setup-days']], ['map', 'Committee map', 'committee map pairs house senate same subject counterparts', ['leaf', 'setup-map']], ['approve', 'Changes that wait for your yes', 'approve approval publish proposed changes issues ready', ['to', '#setup/yes']],
@@ -101,7 +101,7 @@ function things(s, out) {
     if (has('places', 'talk')) act('talk', `Write down a talk with ${name}`, ['leaf', 'talk', `leg:${g.id}`]);
     const ask = M.state().jobs.find(j => !j.done && j.kind === 'ask' && M.has(j) && M.chairsOf(j.b).map(String).includes(String(g.id))); // One that can still wait is not on Next Up, so it is asked from the bill's own page.
     if (ask) act('ask', `Ask ${name} for a hearing`, M.mine(M.me()).some(j => j.id === ask.id || (j.more || []).some(m => m.id === ask.id)) ? ['job', ask.id] : ['page', 'bill', ask.bill], `${M.nameOf(ask.bill)}, ${ask.bill}`); }
-  if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'vacation leave sick out holiday off until back', cal: 'calendar outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
+  if (sure) DO().filter(x => E.fits(plain(`${x.title} ${{ talk: 'note call called met meeting spoke log conversation', update: 'report partners email newsletter summary', away: 'say that vacation leave sick out holiday off until back', cal: 'calendar put in outlook google phone hearings export', issue: 'create add start topic' }[x.id]}`), E.split(s))).forEach(x => { if (!l.some(y => y.id === x.id)) l.push(x); });
   // "I am sick today", "away on Friday": said of oneself, whatever else stands beside it.
   if (M.can.away && /\b(away|sick|ill|vacation|holiday|day off|off (?:today|tomorrow|until|on|next|this)|on leave|out (?:today|tomorrow|until|on|next|this))\b/.test(s) && (/\b(i|im|i’m|i'm|am|me|my|say)\b/.test(s) || /^(away|sick|ill|vacation|off|out|on leave)\b/.test(s)) && !/^who\b/.test(s)) { const i = l.findIndex(y => y.id === 'away'); if (i >= 0) l.splice(i, 1); l.push({ ...DO().find(x => x.id === 'away'), said: true }); }
   if (sure) l.push(...admin(E.split(s)));
@@ -206,7 +206,7 @@ export function search(q, opt = {}) {
   if (how) out.unshift(...topics); else out.splice(1, 0, ...topics.slice(0, 2));
   (APP.words || []).forEach(w => { if (hit(w[0]) || (words.length === 1 && plain(w[0]).startsWith(s))) out.push({ type: 'word', id: w[0], title: w[0], sub: w[1], more: w[2] }); });
   // What one can do comes last (search.js), unless its whole name was typed, or two words of one of Setup's.
-  if (!opt.part) { const named = x => x.said || plain(x.title) === s || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
+  if (!opt.part) { const named = x => x.said || plain(x.title) === s || x.id !== 'issue' && s.length > 3 && plain(x.title).endsWith(` ${s}`) && DO().some(y => y.title === x.title) || /^setup-/.test(x.id) && ways.length > 1 && ways.every(w => starts(plain(x.title), w)); things(s, out).forEach(x => named(x) ? out.unshift(x) : out.push(x)); }
   // A question about the whole list that was understood to its last word, "bills at risk", is answered by its list: a stopped bill that only has one of those words in it is no answer beside it.
   const whole = asks.length && !E.question(q).topic && !E.question(q).loose && !/stopped/.test(asks[0].id);
   return [...asks, ...(whole ? out.filter(x => x.type !== 'bill' || !stopped(M.bill(x.id))) : out)];

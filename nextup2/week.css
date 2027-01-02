@@ -101,3 +101,4 @@ body:has(#v-week:not([hidden])){print-color-adjust:exact;-webkit-print-color-adj
 #v-week{.li-head h1.d{padding:0!important}.wk-go{display:block;margin:0 0 8pt!important;padding:0!important;justify-self:start}.wk-step{margin:0!important}.wk-span{display:block;text-align:left}.wk-hear,.wk-date,.wk-mine,.wk-due1{break-inside:avoid}.wk-head{position:static;break-after:avoid}.wk-you{text-decoration:none}.wk-who:not(:has(>span,>.wk-you)){display:none}}
 }
 @media print and (max-width:999px){#v-week{.wk-day{margin:0;padding:0 0 10pt}.wk-cell{grid-template-columns:1fr 1fr;align-items:start}.wk-bills{gap:4px}}}
+.wk-calways{display:flex;flex-wrap:wrap;gap:var(--s2);margin-top:var(--s4)}

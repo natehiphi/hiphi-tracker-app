@@ -20,6 +20,8 @@ const unread = n => { const b = M.bill(n); if (!b) return []; const l = M.talk(n
 export const news = n => mineNew(n).length;
 /** whether anything stands there that has not been on their page yet, for them or not */
 export const unseen = n => unread(n).length > 0;
+/** everything on this bill that has not been on their page yet, whoever it was written to: for somebody who is to approve (next.js) */
+K.notSeenOn = n => unread(n).length;
 /** whether they were new when the bill was opened: the line stays open once they count as read */
 export const opened = n => !!wasNew.get(n)?.size;
 /** another bill: what was new on the one before is not new the next time */

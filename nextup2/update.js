@@ -47,9 +47,9 @@ const text = m => [m.title, '', m.intro, ...m.sections.flatMap(([h, l]) => ['', 
 const html = m => `<h2>${esc(m.title)}</h2><p>${esc(m.intro)}</p>${m.sections.map(([h, l]) => `<h3>${esc(h)}</h3><ul>${l.map(x => typeof x === 'string' ? `<li>${esc(x)}</li>` : `<li><b>${esc(x.b.name)}</b>, ${web(x.b) ? `<a href="${esc(web(x.b))}" target="_blank" rel="noopener">${esc(x.b.number)}</a>` : esc(x.b.number)}. ${esc(x.text)}</li>`).join('')}</ul>`).join('')}`;
 
 // ---------- the panel ----------
-// What was chosen last time; the coalition the panel was opened for comes before it. The first time: for partners, and the coalition this person leads.
+// What was chosen last time; the coalition the panel was opened for comes before it. The first time: for partners, and the coalition this person leads or else helps.
 let now = null, from = null;
-const start = arg => { const p = D.own('memo') || {}, led = camps().find(c => c.owner_id && c.owner_id === M.meId()), id = arg || ('coalition' in p ? p.coalition : led?.id) || ''; return { audience: arg ? 'partners' : p.audience === 'team' ? 'team' : 'partners', coalition: camps().some(c => c.id === id) ? id : '', who: 'all' }; };
+const start = arg => { const p = D.own('memo') || {}, helps = C.helped(), led = camps().find(c => c.owner_id && c.owner_id === M.meId()) || (helps.size < camps().length ? camps().find(c => helps.has(c.id)) : null), id = arg || ('coalition' in p ? p.coalition : led?.id) || ''; return { audience: arg ? 'partners' : p.audience === 'team' ? 'team' : 'partners', coalition: camps().some(c => c.id === id) ? id : '', who: 'all' }; };
 const chips = (label, verb, l, on) => `<div class="u-field"><p class="u-label" id="up-${verb}">${label}</p><div class="u-chips" role="group" aria-labelledby="up-${verb}">${l.map(([k, w]) => `<button type="button" class="u-chip" aria-pressed="${k === on}" ${does(verb, k)}>${w}</button>`).join('')}</div></div>`;
 U.panel('update', arg => {
   if (!now || from !== arg) { now = start(arg); from = arg; } const m = write(now);

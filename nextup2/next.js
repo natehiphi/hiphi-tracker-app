@@ -19,7 +19,7 @@ import { STAND_IN_HOURS } from '../staff6/model.js';
 import { sinceBox, sinceWaits, lostBox } from './since.js';
 import * as AWAY from './awayui.js';
 import { followUps, askRests, isMuted, restDay } from './asks.js';
-import { moves } from './withyou.js';
+import { moves, withNumber } from './withyou.js';
 const $ = (s, r) => (r || document).querySelector(s), $$ = (s, r) => [...(r || document).querySelectorAll(s)];
 const { esc, does, line } = KIT, V = () => $('#v-next-up');
 const tie = html => html.replace(/(\d) (AM|PM)/g, '$1&nbsp;$2').replace(/([A-Z][a-z]{2}) (\d+) (Jan|Feb|March|April|May|June|July|Aug|Sept|Oct|Nov|Dec)/g, '$1&nbsp;$2&nbsp;$3'), keep = s => tie(esc(s));   // a time or a date never breaks in two
@@ -76,7 +76,7 @@ function why(j) {
   if (j.forAsk) return `${j.bill} stops on ${M.date(j.cap)} unless it gets a ${j.forAsk === 'vote' ? 'vote' : 'hearing'}`;
   if (M.closing(j)) { const l = M.left(j.cap).replace(' left', ''); return past ? `${first ? 'First, because it' : 'It'} is accepted for only ${l} more` : first ? `First, because testimony is due in ${l}` : `Testimony is due in ${l}`; }
   // Past the Capitol's deadline, or only behind our own day: two things, and each is said as itself (round 1).
-  if (past) return first ? 'Past the deadline, so it comes first' : 'Past the deadline, but still accepted';
+  if (past) return first ? 'Late, so it comes first' : 'Late, still accepted';
   if (late) { const d = M.dayOf(j.missed); return `Late by our own day, since ${d === 0 ? M.time(j.missed) : d > -7 ? LONG[M.date(j.missed).slice(0, 3)] : M.date(j.missed)}`; }
   const d = M.due(j); return d.whose === 'team' ? `The Capitol’s deadline is ${M.when(d.then)}` : M.isToday(j) ? `Due at the Capitol in ${M.left(d.t).replace(' left', '')}` : 'The Capitol’s deadline';
 }
@@ -135,7 +135,7 @@ function paper(j) {
   const page = bare ? `<div class="paper"><div class="band quiet"><span>What it would do</span>${KIT.web(b.raw.state_url) ? `<a class="k-diff" href="${esc(b.raw.state_url)}" target="_blank" rel="noopener"><b>Read the bill</b><span class="sr">, opens the Capitol’s site</span></a>` : ''}</div><div class="words" tabindex="0" role="region" aria-label="What the bill would do"><p>${whole(keep(b.about || b.name))}</p></div></div>` : letter(j);
   const uncut = signs(j) || panel?.kind === 'change' || KIT.shown.has(j.id), ask = phone.matches && !uncut && j.comment; let above = false;      // on the phone the request stands above the clock, once
   const points = j.kind === 'write' && (b.position && b.position !== 'm' || b.position === 0 && M.pointsOn(j.bill).list.length) ? `<button type="button" class="nx-points" ${does('nx-points', j.bill)}>Talking points${line('next', 24)}</button>` : '';
-  const news = signs(j) ? M.unread().filter(t => t.bill === j.bill).length : 0, talk = news ? `<button type="button" class="nx-newer nx-talk" ${does('word', j.bill)}><span><b>${news} new ${news === 1 ? 'message' : 'messages'}</b> on this bill</span>${line('next', 22, 3)}</button>` : '';
+  const news = signs(j) ? KIT.notSeenOn?.(j.bill) || 0 : 0, talk = news ? `<button type="button" class="nx-newer nx-talk" ${does('word', j.bill)}><span><b>${news} ${news === 1 ? 'message' : 'messages'}</b> on this bill you have not read</span>${line('next', 22, 3)}</button>` : '';
   return `<div class="sheet${uncut ? '' : ' nx-short'}">${talk}${newer(j)}${uncut ? page : short((ask ? page.replace(/<div class="comment[^>]*>.*?<\/div>/gs, c => !above && c.includes(esc(ask.text)) ? (above = true, '') : c) : page).replace(/(Started[^<]*?\.) Not approved yet\./, '$1'), !!ask)}${points}${hearing(j)}</div>`;
 }
 // While a change is being asked for, each paragraph can be pressed to say which one is meant, and what is typed shows where it will stand.
@@ -198,7 +198,7 @@ const card = j => {
   return `<article class="nx-card${hot ? ' hot' : ''}" data-j="${esc(j.id)}"><p class="nx-at">${keep(at)}</p><h2><button type="button" class="cover" ${does('nx-open', j.id)}>${M.kind(j).title}</button></h2><p class="nx-of">${whole(esc(M.bill(j.bill).name))}, <span class="nb">${esc(j.bill)}</span>${andMore(j)}${hot ? `, <span class="nb">by ${M.time(j.cap)}</span>` : ''}</p>${whom(j)}</article>`;
 };
 // While approvals are read one after the other the count of them stands above, and several can be one job here: then the line says both numbers.
-const allLine = () => { const l = C.withYou(), n = l.length, d = C.today().length, on = new Set(flat(l).map(j => j.bill)).size; return `<button type="button" class="nx-all" ${does('leaf', 'withyou')}>${n ? `${run?.on && run.ids.length > n && on > n ? `${n} ${n === 1 ? 'job' : 'jobs'} on ${on} bills` : n} with you, ${d ? `${d === n && n > 1 ? 'all' : d} due today` : 'none due today'}` : 'All with you'}${line('next', 22, 3)}</button>`; };
+const allLine = () => { const l = C.withYou(), n = l.length, d = C.today().length, on = new Set(flat(l).map(j => j.bill)).size; return `<button type="button" class="nx-all" ${does('leaf', 'withyou')}>${n ? withNumber(n, d, run?.on && run.ids.length > n && on > n ? `${n} ${n === 1 ? 'job' : 'jobs'} on ${on} bills` : n, true) : KIT.todosDue() || 'All with you'}${line('next', 22, 3)}</button>`; };
 const willRead = j => M.goesTo(j, j.ids[0]).includes(M.me());
 const toRead = j => /^(write|fix)$/.test(j.kind) && willRead(j);
 /** approved, due today and not filed by whoever has it: whoever approved it, or may, is told */

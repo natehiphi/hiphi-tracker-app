@@ -48,7 +48,7 @@ def yours_first(p):
         said = []
         for v in LISTS:
             t.go(v); a, n, h = t.on(v), t.quiet(v), t.js("s => document.querySelector(s + ' h1').textContent", view(v)); said.append([v, a, h])
-            ok(a == (first if v == 'bills' else 'Yours') and not n and 'veryone' not in h and not re.match(r'All \d', h), f'{who}, {v}: opens with {first if v == "bills" else "Yours"}, and no second button stands there', [a, n, h])
+            ok(a == (first if v in ('bills', 'week') else 'Yours') and not n and 'veryone' not in h and not re.match(r'All \d', h), f'{who}, {v}: opens with {first if v in ("bills", "week") else "Yours"}, and no second button stands there', [a, n, h])
         ok(t.opens()[0] == ('coalitions' if first != 'Yours' else 'me'), f'{who}: Big Picture is told the same', t.opens())
         if not own and not helps:
             for v in LISTS:
@@ -112,7 +112,7 @@ def my_views(p):
     for who, w, h in (('JS', 1440, 900), ('SY', 390, 844)):
         t = Practice(p, who, '#committees', w, h); kind = t.js("async () => !!(await import('/nextup2/list.js')).LIST.def('bills').offers('coalitions')"); usual = t.opens()
         t.js("() => window.__nextup.APP.leaf('my-views')"); t.until("() => document.querySelector('#leaf .whose')"); t.shot(f'my-views-{who}'); marks = lambda: t.js("() => [...document.querySelectorAll('#leaf .whose li [aria-pressed=true]')].map(e => e.dataset.b)"); press = lambda a, b: t.press(f'#leaf .whose [data-do=whose-set][data-a="{a}"][data-b="{b}"]')
-        ok(marks() == usual, f'{who}: each page stands on what it opens with', [marks(), usual]); three = t.js("() => [...document.querySelectorAll('#leaf .whose li')].filter(e => e.querySelectorAll('button').length === 3).length"); ok(three == (2 if kind else 0), f'{who}: coalitions are a choice on Big Picture and Bills, for who helps one', three)
+        ok(marks() == usual, f'{who}: each page stands on what it opens with', [marks(), usual]); three = t.js("() => [...document.querySelectorAll('#leaf .whose li')].filter(e => e.querySelectorAll('button').length === 3).length"); ok(three == (3 if kind else 0), f'{who}: coalitions are a choice on Big Picture, Bills and Week, for who helps one', three)
         press('every', 'all'); t.until("() => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === 8", what=f'{who}: one press, all eight pages'); ok(t.opens() == ['all'] * 8 and t.js("() => !!document.activeElement.closest('#leaf .whose')"), f'{who}: kept, and the keyboard stays where it was', t.own())
         t.press('#undo [data-do=undo], #leaf [data-do=undo]'); t.until("n => document.querySelectorAll('#leaf .whose li [data-b=all][aria-pressed=true]').length === n", usual.count('all'), f'{who}: one Undo takes all of it back'); ok(t.opens() == usual, f'{who}: as it was', t.opens())
         press('week', 'all'); t.until("() => document.querySelector('#leaf .whose [data-a=week][data-b=all]').getAttribute('aria-pressed') === 'true'"); ok(t.own()['opens'] == {'week': 'all'} and not t.js("() => document.querySelector('#leaf .whose .u-chip[aria-pressed=true]')"), f'{who}: one page alone; then neither of the two on top is pressed', t.own())

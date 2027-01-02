@@ -19,7 +19,7 @@ def to(t, h, see): t.pg.evaluate("h => { const A = window.__nextup.APP; A.close(
 def till(t, js, arg=None): t.pg.wait_for_function(js, arg=arg, timeout=15000)
 def menu(t, scope, words):
     """More, and one of its lines"""
-    click(t, f'{scope} [data-do=u-menu]:has-text("More")'); t.pg.wait_for_selector('#u-menu:not([hidden]) [role=menuitem]'); l = t.pg.eval_on_selector_all('#u-menu [role=menuitem]', 'l => l.map(b => b.innerText.replace(/\\s+/g, " ").trim())')
+    click(t, f'{scope} [data-do=u-menu]:is(:has-text("This "), :has-text("More"))'); t.pg.wait_for_selector('#u-menu:not([hidden]) [role=menuitem]'); l = t.pg.eval_on_selector_all('#u-menu [role=menuitem]', 'l => l.map(b => b.innerText.replace(/\\s+/g, " ").trim())')
     if words: t.pg.locator('#u-menu [role=menuitem]', has_text=words).first.click()
     else: t.pg.keyboard.press('Escape')
     return l
