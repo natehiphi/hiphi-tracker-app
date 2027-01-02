@@ -35,10 +35,11 @@ def lose(t, table, more=None):
     n = []
     def go(r):
         if r.request.method != 'POST': return r.fallback()
-        w = r.request.post_data_json; w = w if isinstance(w, list) else [w]; n.append(w); at = L.after(seconds=0) if not t.rec.shift else t.pg.evaluate("() => new Date().toISOString()") if False else None
+        w = r.request.post_data_json; w = w if isinstance(w, list) else [w]; n.append(w)
         for x in w: t.rec.data.setdefault(table, []).append({'id': str(uuid.uuid4()), 'created_at': L.ISO(datetime.datetime.utcnow() + datetime.timedelta(seconds=t.rec.shift or 0)), **(more or {}), **x})
         r.abort()
     t.pg.route(f'**/rest/v1/{table}*', go); return n
+def malia(rec): rec.data['people'] = rec.data['people_overview'] = [{'id': 'p-1', 'name': 'Malia Demo', 'email': 'malia@example.test', 'phone': None, 'tags': [], 'titles': [], 'created_at': L.after(days=-9)}]
 OURS = ('Failed to load resource', 'ERR_FAILED', 'Failed to fetch', 'ERR_INTERNET')
 
 @test
@@ -76,7 +77,7 @@ def a_lost_answer(p):
     """broken: a line in a bill's history and a note on a supporter were saved, and the page said "shows what was saved" without them; a message could go twice"""
     t = L.Page(p, setup=lambda rec: (L.quiet(rec), L.key(L.fresh(rec, 0)))[1]); n = t.x; l = lose(t, 'activity_log'); t.pg.evaluate("n => { window.__nextup.APP.to('#bill/' + n.replace(' ', '') + '/facts'); window.__nextup.APP.leaf('wrote', n); }", n); t.pg.wait_for_selector('#leaf .u-form textarea'); t.pg.click('#leaf .u-chip:has-text("Something else")'); t.pg.fill('#leaf textarea', 'The clerk called back'); t.pg.click('#leaf .u-send')
     t.pg.wait_for_function("() => /it was saved/.test(document.querySelector('#undo').innerText)", timeout=20000); t.pg.wait_for_function("() => document.querySelector('#leaf').hidden && /The clerk called back/.test(document.querySelector('#v-bill').innerText)", timeout=20000); ok(len(l) == 1, 'the history: it is there, and says so'); t.pg.evaluate("n => window.__nextup.APP.leaf('wrote', n)", n); t.pg.wait_for_selector('#leaf textarea'); ok(t.pg.input_value('#leaf textarea') == '', 'and the box is empty', t.pg.input_value('#leaf textarea')); t.done('history', allow=OURS)
-    t = L.Page(p, setup=lambda rec: (L.quiet(rec), rec.data.setdefault('people', []).append({'id': 'p-1', 'name': 'Malia Demo', 'email': 'malia@example.test', 'phone': None, 'tags': [], 'titles': [], 'created_at': L.after(days=-9)}))[1]); pid = 'p-1'
+    t = L.Page(p, setup=lambda rec: (L.quiet(rec), rec.me.update(is_admin=True), malia(rec))[1]); pid = 'p-1'
     l = lose(t, 'people_notes'); t.pg.evaluate("id => window.__nextup.APP.to('#supporter/' + id + '/talks')", pid); t.pg.wait_for_selector(f'{V} .u-form textarea', timeout=20000); t.pg.fill(f'{V} .u-form textarea', 'met at the fair'); t.pg.click(f'{V} .u-form .u-send'); t.pg.wait_for_function("() => /it was saved/.test(document.querySelector('#undo').innerText)", timeout=20000); s = flat(t.pg.inner_text(V)); ok('met at the fair' in s and 'None yet' not in s and len(l) == 1, 'a supporter: the note stands on the page', s[:300])
     t.done('note', allow=OURS)
     # A message: offline before the answer and back; and no answer at all, then a reload.
