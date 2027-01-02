@@ -263,7 +263,7 @@ function ahead() {
   if (same.length) out.push({ t: M.due(same[0]).t, at: M.date(M.due(same[0]).t), title: asks.length > 1 ? `Ask for ${asks.length} hearings` : M.titleOf(same[0]), say: asks.length > 1 ? `${asks.length === same.length ? 'All of them' : same.length === 1 ? 'The first' : same.length} by this day: ${first3(same)}` : `${M.bill(same[0].bill).name}, ${same[0].bill}`, press: asks.length > 1 ? ['leaf', 'asks'] : ['leaf', 'bill', same[0].bill] });
   // Whoever runs the team has no chair of their own to ask: theirs is the next day by which bills of the team must be asked for and nobody has (theme 7).
   const g = !same.length && M.admin() && !M.season().over ? C.byGate(C.unasked()).find(g => g.t < Infinity) : null;
-  if (g) out.push({ t: g.t, at: M.date(g.t), title: `${g.list.length} ${g.list.length === 1 ? 'bill needs' : 'bills need'} a hearing`, say: 'Nobody has asked the chair yet', press: ['to', '#ahead'] });
+  if (g) out.push({ t: g.t, at: M.date(g.t), title: `${g.list.length} of the team’s bills ${g.list.length === 1 ? 'needs' : 'need'} a hearing`, say: 'Nobody has asked the chair yet', press: ['to', '#ahead?who=all'] });
   extras().filter(x => x.aside).forEach(x => out.unshift({ t: phone.matches ? 1e9 : -1e9, at: x.say, title: x.title, say: '', press: x.press }));
   return out.sort((a, b) => a.t - b.t).map(x => `<article class="nx-card"><p class="nx-at">${keep(x.at)}</p><h2><button type="button" class="cover" ${does(...x.press)}>${esc(x.title)}</button></h2>${x.say ? `<p class="nx-of">${esc(x.say)}</p>` : ''}</article>`);
 }
@@ -286,7 +286,7 @@ function ending() {
 
 // ---------- the page ----------
 function stage(tall) {
-  const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, 2);
+  const h = holds(), x = openX(), cur = h || x ? null : open(), rest = !h && !x && !cur, end = rest ? ending() : null, l = rest ? [] : coming(cur, x), hot = phone.matches && !h ? l.find(j => !j.x && M.closing(j)) : null, after = l.filter(j => j !== hot), next = after.slice(0, phone.matches ? 1 : 2);
   const small = matchMedia('(max-width:1360px),(max-height:840px)').matches, pic = phone.matches ? innerHeight > 760 && !hot && !panel ? 104 : 74 : end ? end.pic : Math.max(small ? 84 : 104, Math.min(tall - (small ? 470 : 576), 180));
   // A job that is no bill's (what waits for an admin's yes) with nothing after it: the next dates stand beside it, as on a day with nothing due.
   const html = `<div class="nx-one">${h ? resting(h, onAfter(h, l)) : x ? openedX(x) : cur ? opened(cur, pic >= 170) : end.html}</div><div class="nx-side">${(end ? end.cards.slice(0, phone.matches ? 1 : 2) : x && !next.length ? ahead().slice(0, phone.matches ? 1 : 2) : next.map(card)).join('')}${cur && inHand() ? '' : allLine()}${end ? '' : goesLine()}${phone.matches ? '' : lostBox()}${phone.matches && !end ? '' : yellow()}</div>`;

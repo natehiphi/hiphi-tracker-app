@@ -211,7 +211,7 @@ const noAnswer = x => navigator.onLine === false && !x?.unsent || /failed to fet
 const wordsBox = el => { const near = el?.closest?.('[data-form], .p-add, .p-newpt'), root = near || (stack.length ? $('#leaf') : sectionOf(at.v)), b = root && $$('textarea[data-draft], [data-form] :is(textarea, input)[data-f]', near ? near.parentElement : root).find(x => x.value.trim()); return b ? { key: b.dataset.draft || `f:${b.dataset.f}:${b.dataset.key}`, t: b.value.trim(), at: Date.now() } : null; };
 // 'yes', 'no', or '' where nobody can say: then the page says so, and claims nothing.
 const arrived = async ({ key, t, at }) => {
-  const from = at - 6e4, mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Date.parse(x.created_at) >= from), i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1), f = /^f:(wrote|supporters-note|supporters-follow):(.+):(text|body|what)$/.exec(key), say = x => x ? 'yes' : 'no';
+  const from = at - 36e4, mine = l => (l || []).some(x => x.advocate_id === M.meId() && String(x.body || '').trim() === t && Date.parse(x.created_at) >= from), i = key.indexOf(':'), kind = key.slice(0, i), n = key.slice(i + 1), f = /^f:(wrote|supporters-note|supporters-follow):(.+):(text|body|what)$/.exec(key), say = x => x ? 'yes' : 'no';
   return kind === 'say' ? say(mine(M.state().messages.filter(m => m.bill === n).map(m => m.raw))) : kind === 'pt' && M.bill(n) ? say(M.pointsOn(n).list.includes(t)) : kind === 'said' && !n.startsWith('note:') ? say(mine(await D.talksSaying(t))) : f ? say(await D.wroteIt(f[1], f[2], t, from)) : '';
 };
 const gotIn = async x => {      // x: what was being saved, or nothing. True when it is there: the line says so

@@ -58,7 +58,7 @@ def december(p):
 
 # B10. What stops first stands first: by the day it stops, the nearest deadline is on top, each with its own day and name, and together they are all that need a hearing.
 STOPS = """async () => { const L = await import('./nextup2/list.js'), C = await import('./nextup2/count.js'), M = window.__nextup.M, q = L.q('bills'), h = [...document.querySelectorAll('#v-bills .li-g h2')].filter(e => /^Must have a hearing by/.test(e.textContent)), g = C.byGate(C.ours(q.who === 'all' ? 'all' : 'me'));
-  return { says: h.map(e => [e.firstChild.textContent.trim(), +e.querySelector('em').textContent, Math.round(e.getBoundingClientRect().top)]), want: g.map(x => [M.date(x.t), x.gate.name, x.list.length]), rows: L.rows('bills', q).map(b => b.number), first: g[0] && g[0].list.map(b => b.number), wide: document.documentElement.scrollWidth - innerWidth }; }"""
+  return { says: h.map(e => [e.firstChild.textContent.trim(), +e.querySelector('em').textContent, Math.round(e.getBoundingClientRect().top)]), want: g.map(x => [M.date(x.t), x.gate.name, x.list.length]), rows: L.rows('bills', q).filter(b => M.stands(b) !== 'set').map(b => b.number), first: g[0] && g[0].list.map(b => b.number), wide: document.documentElement.scrollWidth - innerWidth }; }"""
 def early(p):
     b = p.chromium.launch()
     for w, h in SIZES:
@@ -83,6 +83,7 @@ def ink(p):
             ok(len(seen) > 60, f'{w} {who}: rows were there to look at', len(seen)); pg.context.close()
     b.close()
 
+# (A bill that has its hearing and must still pass by Thursday stands before them, and is not one of these: round 2.)
 # Every bill number in a list: after the bill's name and a comma, in the plain weight. A number that stands alone is the row's name.
 NUMBERS = """sel => { const bad = []; let n = 0; document.querySelectorAll(sel).forEach(r => { if (!r.getClientRects().length) return; const w = document.createTreeWalker(r, NodeFilter.SHOW_TEXT); let t, before = ''; while (t = w.nextNode()) { const s = t.textContent; if (/^[HS][BCR]{1,2} \\d+$/.test(s.trim()) && before.trim()) { n++; const f = getComputedStyle(t.parentElement).fontWeight; if (f !== '400' && f !== getComputedStyle(document.body).fontWeight || !/, $/.test(before)) bad.push([r.textContent.trim().slice(0, 60), f, before.slice(-3)]); } before += s; } }); return { n, bad }; }"""
 def numbers(p):
@@ -93,7 +94,7 @@ def numbers(p):
         row = '#v-bills .li-r :is(.li-l1,.li-c:nth-child(2))'; look('Bills', row, 20)
         for v in ('by', 'lead', 'issue'): to_list(pg, f'#bills?who=me&group={v}'); look(f'Bills, by {v}', row, 20)
         to_list(pg, '#bills/testimony'); look('Testimony', '#v-bills-testimony .li-r :is(.li-l1,.li-c:nth-child(1))', 4)
-        to(pg, 'ahead'); look('Ahead', '#v-ahead .ah-row>button:first-child', 3)
+        to(pg, 'ahead'); look('Ahead', '#v-ahead .ah-row>button:first-child', 2)
         for s in pg.evaluate("(() => { const M = window.__nextup.M, l = M.issueNames().map(n => [M.slug(n), M.billsOn(n).filter(b => M.plain(b.name) !== M.plain(n))]); return [l.slice().sort((a, b) => b[1].filter(x => x.stage !== 'stopped').length - a[1].filter(x => x.stage !== 'stopped').length)[0][0], l.slice().sort((a, b) => b[1].length - a[1].length)[0][0]]; })()"):
             to(pg, f'issue/{s}/bills'); shot(pg, f'{w}-issue-{s[:20]}'); look(f'issue {s}', '#v-issue .is-nm')
         to(pg, 'legislator/206/bills'); shot(pg, f'{w}-legislator'); look('a legislator, where they stand', '#v-legislator .ct-who>.p-go'); to(pg, 'legislator/206/about'); look('a legislator, introduced', '#v-legislator .pn-intro .people-bill')

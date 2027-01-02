@@ -74,7 +74,7 @@ def short_phone(p):
         t = Practice(p, 'KR', size); n = f'{size[0]}x{size[1]}'; t.go('next-up', 'dd2'); bar = t.pg.locator('header>nav').bounding_box()['y']
         e = t.pg.locator('#v-next-up .nx-pill'); b = e.is_visible() and e.bounding_box(); ok(b and b['y'] + b['height'] < 160 and b['x'] >= 0 and b['x'] + b['width'] <= size[0] and t.text('#v-next-up .nx-pill').startswith('File SB 3025, 1 hour left'), f'{n}: "SB 3025, 1 hour left" at the top', b)
         b = t.pg.locator('#v-next-up .open .acts .btn.main').first.bounding_box(); ok(b['y'] + b['height'] <= bar, f'{n}: the first button over the menu', [b, bar])
-        y = t.pg.locator('#v-next-up .nx-yellow:visible'); b = y.count() == 1 and y.bounding_box(); ok(b and ' '.join(y.inner_text().split()) == 'Patti: SB 3234, 30 minutes left' and b['x'] >= 0 and b['x'] + b['width'] <= size[0], f'{n}: the teammate’s, once, whole', b)
+        y = t.pg.locator('#v-next-up .nx-yellow:visible'); b = y.count() == 1 and y.bounding_box(); ok(b and ' '.join(y.inner_text().split()) == 'Patti: testimony for SB 3234, 30 minutes left' and b['x'] >= 0 and b['x'] + b['width'] <= size[0], f'{n}: the teammate’s, once, whole', b)
         ok(t.pg.locator('#v-next-up .nx-since').is_visible() and t.pg.locator('#v-next-up .nx-msg').first.is_visible() and re.match(r'10 with you', t.text('#v-next-up .nx-all')), f'{n}: the message, what is new and the count are still on the page'); t.shot(f'short-{n}'); t.done(n)
 
 @test
@@ -96,7 +96,7 @@ def names_the_bill(p):
     """B8: the alert about a teammate always names the bill; the others who are behind stand in Team, each with the bill"""
     for who in ('KR', 'JN'):
         for size in (PHONE, LAPTOP, (1280, 720), (1100, 700)):
-            t = Practice(p, who, size); y = t.pg.locator('#v-next-up .nx-yellow:visible'); ok(y.count() == 1 and ' '.join(y.inner_text().split()) == 'Patti: SB 3234, 30 minutes left', f'{who} {size[0]}: the one line', y.all_inner_texts()); b = y.bounding_box(); ok(b['x'] >= 0 and b['x'] + b['width'] <= size[0], f'{who} {size[0]}: whole', b); t.shot(f'alert-{who}-{size[0]}'); t.done(f'{who} {size[0]}')
+            t = Practice(p, who, size); y = t.pg.locator('#v-next-up .nx-yellow:visible'); ok(y.count() == 1 and ' '.join(y.inner_text().split()) == 'Patti: testimony for SB 3234, 30 minutes left', f'{who} {size[0]}: the one line', y.all_inner_texts()); b = y.bounding_box(); ok(b['x'] >= 0 and b['x'] + b['width'] <= size[0], f'{who} {size[0]}: whole', b); t.shot(f'alert-{who}-{size[0]}'); t.done(f'{who} {size[0]}')
     for size in BOTH:
         t = Practice(p, 'JN', size); t.pg.evaluate("window.__nextup.APP.leaf('team')"); t.pg.wait_for_selector('#v-picture-team h1'); l = [' '.join(x.split()) for x in t.pg.locator('#v-picture-team li.late').all_inner_texts()]
         ok(all(any(b in x and w in x for x in l) for b, w in (('HB 1562', 'Kris'), ('SB 3076', 'Kevin'), ('SB 3234', 'Patti'))), f'JN {size[0]}: the others who are behind, each with the bill', l); t.done(f'JN others {size[0]}')

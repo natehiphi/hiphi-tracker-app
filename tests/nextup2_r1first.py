@@ -155,7 +155,7 @@ def on_the_bill_too(p):
 def the_first_days_of_a_session(p):
     """on opening day three new bills have no committee: that is what Big Picture and Bills say of them, not that they need nothing"""
     def three(rec): L.new_session(rec); [L.of_2027(rec, n, position=side) for n, side in (('HB101', 'support'), ('HB102', None), ('SB103', 'support'))]
-    t = L.Page(p, setup=three, on=L.JAN, at='#picture'); t.pg.wait_for_function(READY); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'picture'"); s = t.text('#v-picture'); ok('not with a committee yet' in s and 'need none' not in s and 'needs a hearing' not in s and s.count('committee yet') == 1, 'Big Picture: they are not with a committee yet, said once', s[:500]); t.shot('opening-day')
+    t = L.Page(p, setup=three, on=L.JAN, at='#picture?who=all'); t.pg.wait_for_function(READY); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'picture'"); s = t.text('#v-picture'); ok('not with a committee yet' in s and 'need none' not in s and 'needs a hearing' not in s and s.count('committee yet') == 1, 'Big Picture: they are not with a committee yet, said once', s[:500]); t.shot('opening-day')
     t.pg.evaluate("() => window.__nextup.APP.to('#bills?who=all')"); t.pg.wait_for_function("() => window.__nextup.APP.at.v === 'bills'"); s = t.text('#v-bills'); ok('Choose our position' in s and 'Not with a committee yet' in s and 'Nothing to do now' not in s, 'Bills: the one without a position comes first, the others by where they are', s[:500]); t.done('opening day')
 
 @test
