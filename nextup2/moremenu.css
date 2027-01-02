@@ -18,3 +18,5 @@ header>nav>button svg{align-self:center}header>nav>button:is(:hover,[aria-expand
 .fd-page .mm-group li{border:0}.fd-page .mm-group h2{border:0;padding-bottom:var(--s1)}.fd-page .mm-what{display:none}
 .fd-page .mm-one{width:100%;min-height:48px;padding:6px 0}.fd-page .mm-wide{margin:4px 0}
 .fd-page .mm-large{min-height:72px;padding:12px 20px 12px 14px;background:var(--field);border-radius:0 36px 36px 0}
+/* What moved, one's own: the way to everyone's stands right under whose it is, apart from the search */
+.leaf-body>.moved-team:first-child{margin:-24px 0 var(--s4)}
